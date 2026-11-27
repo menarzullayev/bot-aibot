@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""aibot uchun ALOHIDA session yaratadi (modbot session bilan to'qnashmasligi uchun).
+
+Bir akkauntda bir nechta avtorizatsiya bo'lishi mumkin — bu modbot'ni buzmaydi.
+Telefon raqami + Telegram kodi (+ kerak bo'lsa 2FA parol) so'raladi.
+Natija session.txt ga yoziladi (uni hech kimga bermang, repo'ga qo'shmang).
+"""
+
+import asyncio
+
+from pyrogram import Client
+
+import config
+
+
+async def main():
+    async with Client(
+        "aibot_login", api_id=config.API_ID, api_hash=config.API_HASH, in_memory=True
+    ) as app:
+        s = await app.export_session_string()
+    with open("session.txt", "w") as f:
+        f.write(s)
+    print("\n✅ session.txt yozildi. Endi: export ANTHROPIC_API_KEY=... && python build_persona.py")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

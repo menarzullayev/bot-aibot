@@ -1,0 +1,10 @@
+kurigram==2.2.23
+tgcrypto
+anthropic
+numpy
+# RAG embedding (uz/ru/en). Og'irroq (torch). Yo'q bo'lsa persona.py token-overlap
+# zaxira rejimga o'tadi — tizim baribir ishlaydi.
+sentence-transformers
+# Ovozli xabar transkripsiyasi (lokal, bepul). Yo'q bo'lsa ovozli xabar transkripsiya
+# qilinmaydi (tizim ishlayveradi).
+faster-whisper

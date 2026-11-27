@@ -1,0 +1,17 @@
+[Unit]
+Description=aibot — persona AI userbot (Telegram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nsn
+WorkingDirectory=/home/nsn/Telegram/aibot
+Environment=HOME=/home/nsn
+ExecStart=/home/nsn/Telegram/aibot/venv/bin/python -u /home/nsn/Telegram/aibot/main.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
