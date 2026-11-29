@@ -15,7 +15,7 @@ import json
 import os
 import tempfile
 
-import httpx
+import aiohttp
 
 import config
 
@@ -105,14 +105,15 @@ async def _post(route: str, payload: dict) -> dict:
     sock = config.AUDIO_SOCK
     if not os.path.exists(sock):
         raise AudioError("audio servis ishlamayapti (socket topilmadi)")
-    transport = httpx.AsyncHTTPTransport(uds=sock)
-    async with httpx.AsyncClient(
-        transport=transport, base_url="http://kurigram-audio", timeout=HTTP_TIMEOUT
-    ) as c:
-        r = await c.post(route, json=payload)
-        if r.status_code >= 400:
-            raise AudioError(_short_err(r.text))
-        return r.json()
+    timeout = aiohttp.ClientTimeout(total=None, connect=HTTP_TIMEOUT, sock_read=HTTP_TIMEOUT)
+    async with (
+        aiohttp.ClientSession(connector=aiohttp.UnixConnector(path=sock), timeout=timeout) as c,
+        c.post(f"http://kurigram-audio{route}", json=payload, allow_redirects=False) as r,
+    ):
+        body = await r.read()
+        if r.status >= 400:
+            raise AudioError(_short_err(body.decode(r.charset or "utf-8", errors="replace")))
+        return json.loads(body)
 
 
 async def _synthesize(text: str, voice: str) -> dict:
