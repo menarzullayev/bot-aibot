@@ -29,11 +29,8 @@ Javoblarni dastlab tez-tez kuzating; ishonch ortgach tinch qoldiring.
 > Bu tizimda `python` emas, **`python3`** / **`venv/bin/python`** ishlating.
 
 ```bash
-python3 -m venv venv
-
-# CPU-only torch (GPU CUDA wheel'lari ~bir necha GB — kerak EMAS):
-venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
-venv/bin/pip install -r requirements.txt
+# uv va Python 3.14; torch CPU indeksidan olinadi (pyproject.toml):
+UV_PROJECT_ENVIRONMENT=venv uv sync --frozen --no-dev
 
 venv/bin/python login.py        # ALOHIDA session (modbot bilan to'qnashmaydi) -> session.txt
 # .env ga ANTHROPIC_API_KEY ni yozing (yoki: export ANTHROPIC_API_KEY=sk-ant-...)
