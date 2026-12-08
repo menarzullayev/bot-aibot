@@ -10,8 +10,9 @@ permissions:
 
 jobs:
   ci:
-    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.8
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.9
     with:
+      logging-smoke-required: true
       import-linter: true
       alembic-roundtrip: true
       db-matrix: true

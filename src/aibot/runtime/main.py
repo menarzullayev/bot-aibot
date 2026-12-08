@@ -37,6 +37,7 @@ from aibot.modules.archive.application import archive
 from aibot.modules.guardrails.domain import guardrails
 from aibot.modules.persona.application import persona
 from aibot.modules.voice.application import media, voicecmd
+from aibot.observability.context_kurigram import log_context
 
 SIGN = "\n\n<spoiler>🤖 AI-bot (avtomatik javob)</spoiler>"
 SIGN_MARK = "AI-bot (avtomatik javob)"  # owner'ning o'z javobini ajratish uchun
@@ -323,6 +324,7 @@ async def maybe_summarize(chat_id: int, name: str) -> None:
 
 
 # ----------------------- asosiy handler (kiruvchi) -----------------------
+@log_context
 async def handle(client: Any, message: Any) -> Any:
     try:
         u = message.from_user
@@ -497,11 +499,13 @@ async def _own_msg_filter(_: Any, __: Any, m: Any) -> Any:
     return voicecmd.is_own_message(m)
 
 
+@log_context
 async def voice_handle(client: Any, message: Any) -> Any:
     """`.tts` / `.stt` — owner o'zi yozgan har qanday chatda."""
     await voicecmd.dispatch(client, message)
 
 
+@log_context
 async def owner_handle(client: Any, message: Any) -> Any:
     try:
         txt = message.text or ""
