@@ -24,13 +24,12 @@ from pyrogram import Client, filters, idle
 from pyrogram.enums import ChatAction, ParseMode
 from pyrogram.handlers import MessageHandler
 
-from aibot.modules.archive.application import archive
 from aibot import config
-from aibot.modules.guardrails.domain import guardrails
-from aibot.modules.voice.application import media
-from aibot.modules.persona.application import persona
 from aibot.infrastructure import store
-from aibot.modules.voice.application import voicecmd
+from aibot.modules.archive.application import archive
+from aibot.modules.guardrails.domain import guardrails
+from aibot.modules.persona.application import persona
+from aibot.modules.voice.application import media, voicecmd
 
 SIGN = "\n\n<spoiler>🤖 AI-bot (avtomatik javob)</spoiler>"
 SIGN_MARK = "AI-bot (avtomatik javob)"  # owner'ning o'z javobini ajratish uchun

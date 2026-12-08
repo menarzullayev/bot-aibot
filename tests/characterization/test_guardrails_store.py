@@ -5,10 +5,20 @@ temporary SQLite file, never the owner's aibot.db.
 """
 
 import pytest
-
 from aibot.infrastructure import store
+from aibot.infrastructure.store import (
+    block,
+    blocked,
+    hist_add,
+    hist_recent,
+    init,
+    kv_get,
+    kv_set,
+    unblock,
+    vip_add,
+    vips,
+)
 from aibot.modules.guardrails.domain.guardrails import check
-from aibot.infrastructure.store import block, blocked, hist_add, hist_recent, init, kv_get, kv_set, unblock, vip_add, vips
 
 
 @pytest.mark.parametrize(
