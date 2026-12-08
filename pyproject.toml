@@ -85,3 +85,38 @@ pythonpath = [".", "tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
+# Layer rules, checked by `lint-imports` (CI input `import-linter`).
+[tool.importlinter]
+root_package = "aibot"
+
+[[tool.importlinter.contracts]]
+name = "domain imports nothing from outer layers"
+type = "forbidden"
+source_modules = [
+    "aibot.modules.*.domain",
+]
+forbidden_modules = [
+    "aibot.modules.*.application",
+    "aibot.infrastructure",
+    "aibot.runtime",
+]
+
+[[tool.importlinter.contracts]]
+name = "application does not import infrastructure or presentation"
+type = "forbidden"
+source_modules = [
+    "aibot.modules.*.application",
+]
+forbidden_modules = [
+    "aibot.infrastructure",
+    "aibot.runtime",
+]
+
+[tool.deptry]
+known_first_party = ["aibot"]
+
+[tool.deptry.per_rule_ignores]
+DEP002 = [
+    "kuricrypt",  # Kurigram loads it as its crypto backend
+    "torch",  # backend of sentence-transformers; pinned for the CPU index
+]
