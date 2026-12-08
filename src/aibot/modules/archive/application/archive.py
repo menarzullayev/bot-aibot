@@ -19,7 +19,6 @@ Dizayn: docs/superpowers/specs/2026-08-09-dildora-archive-design.md
 import asyncio
 import contextlib
 import os
-import sqlite3
 import time
 from typing import Any
 
@@ -30,8 +29,10 @@ from pyrogram.handlers import (
     EditedMessageHandler,
     MessageHandler,
 )
+from sqlalchemy import func, or_, select, update
 
-from aibot import config  # .env ni yuklaydi va DB_PATH beradi
+from aibot.infrastructure import dbsync
+from aibot.infrastructure.schema import arc_edits, arc_msgs, metadata
 from aibot.modules.voice.application import voicecmd  # STT uchun (lokal kurigram-audio socket)
 
 # --------------------------- konfiguratsiya ---------------------------
@@ -66,52 +67,19 @@ TTL_KINDS = ("photo", "video", "voice", "video_note")
 
 
 # ------------------------------- baza -------------------------------
-
-
-def _db() -> sqlite3.Connection:
-    c = sqlite3.connect(config.DB_PATH)
-    c.row_factory = sqlite3.Row
-    return c
-
-
-def db_exec(sql: str, args: tuple[Any, ...] = ()) -> None:
-    c = _db()
-    c.execute(sql, args)
-    c.commit()
-    c.close()
+# SQLAlchemy (0008.45): the same tables and columns on SQLite, PostgreSQL and MySQL.
 
 
 def init() -> None:
-    c = _db()
-    c.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS arc_msgs(
-            msg_id     INTEGER PRIMARY KEY,
-            chat_id    INTEGER NOT NULL,
-            date       INTEGER NOT NULL,
-            kind       TEXT NOT NULL,
-            text       TEXT DEFAULT '',
-            ttl        INTEGER DEFAULT 0,
-            grp_msg_id INTEGER,
-            method     TEXT,
-            stt        TEXT DEFAULT '',
-            deleted_at INTEGER
-        );
-        CREATE TABLE IF NOT EXISTS arc_edits(
-            msg_id INTEGER NOT NULL, ts INTEGER NOT NULL, old_text TEXT);
-        CREATE INDEX IF NOT EXISTS ix_arc_edits ON arc_edits(msg_id);
-        """
-    )
-    # Migratsiya: twin (dialog dataseti) uchun kim yozgani va nimaga javob
-    # ekani kerak. Oddiy ADD COLUMN — mavjud ma'lumotga tegmaydi.
-    have = {r["name"] for r in c.execute("PRAGMA table_info(arc_msgs)")}
-    if "from_id" not in have:
-        c.execute("ALTER TABLE arc_msgs ADD COLUMN from_id INTEGER DEFAULT 0")
-    if "reply_to" not in have:
-        c.execute("ALTER TABLE arc_msgs ADD COLUMN reply_to INTEGER")
-    c.execute("CREATE INDEX IF NOT EXISTS ix_arc_chat ON arc_msgs(chat_id, msg_id)")
-    c.commit()
-    c.close()
+    dbsync.create_all(metadata)
+    # Migratsiya: twin (dialog dataseti) uchun kim yozgani va nimaga javob ekani kerak.
+    # Eski bazada ustunlar yo'q — ularni qo'shadi, mavjud ma'lumotga tegmaydi.
+    dbsync.ensure_columns(arc_msgs)
+
+
+def _row_dicts(stmt: Any) -> list[dict[str, Any]]:
+    names = [c.name for c in arc_msgs.c]
+    return [dict(zip(names, row, strict=False)) for row in dbsync.fetch(stmt)]
 
 
 def save_msg(
@@ -125,19 +93,25 @@ def save_msg(
     reply_to: int | None = None,
 ) -> None:
     """Xabarni bazaga yozadi. Takroriy chaqiruv mavjud yozuvni O'ZGARTIRMAYDI."""
-    db_exec(
-        "INSERT OR IGNORE INTO arc_msgs"
-        "(msg_id, chat_id, date, kind, text, ttl, from_id, reply_to) "
-        "VALUES(?,?,?,?,?,?,?,?)",
-        (msg_id, chat_id, date, kind, text, ttl, from_id, reply_to),
-    )
+    values = {
+        "msg_id": msg_id,
+        "chat_id": chat_id,
+        "date": date,
+        "kind": kind,
+        "text": text,
+        "ttl": ttl,
+        "from_id": from_id,
+        "reply_to": reply_to,
+    }
+    dbsync.execute(lambda d: dbsync.upsert(d, arc_msgs, values, ("msg_id",), ignore=True))
+
+
+def _update(values: dict[str, Any], msg_id: int) -> None:
+    dbsync.execute(lambda _d: update(arc_msgs).where(arc_msgs.c.msg_id == msg_id).values(**values))
 
 
 def set_copy(msg_id: int, grp_msg_id: int, method: str) -> None:
-    db_exec(
-        "UPDATE arc_msgs SET grp_msg_id=?, method=? WHERE msg_id=?",
-        (grp_msg_id, method, msg_id),
-    )
+    _update({"grp_msg_id": grp_msg_id, "method": method}, msg_id)
 
 
 def fill_meta(msg_id: int, from_id: int, reply_to: int | None) -> None:
@@ -149,22 +123,25 @@ def fill_meta(msg_id: int, from_id: int, reply_to: int | None) -> None:
     ularni shu funksiya bilan to'ldiradi. `grp_msg_id` va boshqa maydonlarga
     tegilmaydi.
     """
-    db_exec(
-        "UPDATE arc_msgs SET from_id=?, reply_to=? "
-        "WHERE msg_id=? AND (from_id IS NULL OR from_id=0)",
-        (from_id, reply_to, msg_id),
+    dbsync.execute(
+        lambda _d: (
+            update(arc_msgs)
+            .where(
+                arc_msgs.c.msg_id == msg_id,
+                or_(arc_msgs.c.from_id.is_(None), arc_msgs.c.from_id == 0),
+            )
+            .values(from_id=from_id, reply_to=reply_to)
+        )
     )
 
 
 def set_stt(msg_id: int, stt: str) -> None:
-    db_exec("UPDATE arc_msgs SET stt=? WHERE msg_id=?", (stt, msg_id))
+    _update({"stt": stt}, msg_id)
 
 
 def get_msg(msg_id: int) -> dict[str, Any] | None:
-    c = _db()
-    row = c.execute("SELECT * FROM arc_msgs WHERE msg_id=?", (msg_id,)).fetchone()
-    c.close()
-    return dict(row) if row else None
+    rows = _row_dicts(select(arc_msgs).where(arc_msgs.c.msg_id == msg_id))
+    return rows[0] if rows else None
 
 
 def mark_deleted(msg_id: int, ts: int) -> dict[str, Any] | None:
@@ -172,15 +149,22 @@ def mark_deleted(msg_id: int, ts: int) -> dict[str, Any] | None:
     row = get_msg(msg_id)
     if not row:
         return None
-    db_exec("UPDATE arc_msgs SET deleted_at=? WHERE msg_id=?", (ts, msg_id))
+    _update({"deleted_at": ts}, msg_id)
     return row
 
 
 def add_edit(msg_id: int, ts: int, old_text: str) -> None:
-    db_exec(
-        "INSERT INTO arc_edits(msg_id, ts, old_text) VALUES(?,?,?)",
-        (msg_id, ts, old_text),
-    )
+    values = {"msg_id": msg_id, "ts": ts, "old_text": old_text}
+    dbsync.execute(lambda _d: arc_edits.insert().values(**values))
+
+
+def set_text(msg_id: int, text: str) -> None:
+    _update({"text": text}, msg_id)
+
+
+def max_msg_id(chat_id: int) -> int:
+    r = dbsync.fetch_one(select(func.max(arc_msgs.c.msg_id)).where(arc_msgs.c.chat_id == chat_id))
+    return int((r[0] if r else 0) or 0)
 
 
 # --------------------------- sof funksiyalar ---------------------------
@@ -459,7 +443,7 @@ async def _on_edit(client: Any, message: Any) -> None:
         if not old or old["text"] == new_text:
             return
         add_edit(message.id, int(time.time()), old["text"])
-        db_exec("UPDATE arc_msgs SET text=? WHERE msg_id=?", (new_text, message.id))
+        set_text(message.id, new_text)
         if getattr(message, "outgoing", False):
             return  # o'z tahririmiz — faqat bazaga
 
@@ -581,13 +565,9 @@ async def catchup(app: Any) -> None:
     tarix arxiv guruhiga to'kilib ketmasligi uchun.
     """
     await backfill(app)  # yoqilgan bo'lsa — eski tarixni bazaga to'ldiradi
-    c = _db()
     for uid in ARCHIVE_FROM:
         try:
-            row = c.execute(
-                "SELECT MAX(msg_id) AS m FROM arc_msgs WHERE chat_id=?", (uid,)
-            ).fetchone()
-            last = (row["m"] if row else 0) or 0
+            last = max_msg_id(uid)
             missed = []
             newest = 0
             async for m in app.get_chat_history(uid, limit=100):
@@ -612,4 +592,3 @@ async def catchup(app: Any) -> None:
                 )
         except Exception as e:
             print(f"arxiv: catchup xato ({uid}):", e, flush=True)
-    c.close()

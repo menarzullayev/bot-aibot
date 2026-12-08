@@ -619,8 +619,7 @@ async def main() -> Any:
 
 def _db_ok() -> bool:
     try:
-        with contextlib.closing(store.db()) as conn:
-            conn.execute("SELECT 1").fetchone()
+        store.ping()
     except Exception:
         return False
     return True
