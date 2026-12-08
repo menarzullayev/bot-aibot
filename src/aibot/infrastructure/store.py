@@ -115,7 +115,7 @@ def takeover_active(chat_id: int) -> bool:
 
 # ----------------------- doimiy suhbat tarixi -----------------------
 def hist_add(chat_id: int, role: str, content: str) -> None:
-    values = {"chat_id": chat_id, "role": role, "content": content, "ts": int(time.time())}
+    values = {"chat_id": chat_id, "role": role, "content": content, "ts": time.time_ns()}
     dbsync.execute(lambda _d: history.insert().values(**values))
 
 

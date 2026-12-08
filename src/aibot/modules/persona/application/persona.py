@@ -10,11 +10,9 @@ Embedding (sentence-transformers) bo'lmasa — token-overlap zaxira izlash ishla
 from typing import Any
 
 import numpy as np
-from sqlalchemy import delete, func, select, update
 
 from aibot.config import EMBED_MODEL, RAG_TOPK
-from aibot.infrastructure import dbsync
-from aibot.infrastructure.schema import metadata, persona
+from aibot.modules.persona.application.ports import PersonaStore
 
 _EMB = None
 _EMB_FAILED = False
@@ -23,23 +21,40 @@ _IDS: list[int] = []
 _TEXTS: list[tuple[str, str]] = []  # (my_text, ctx)
 
 
+_store: PersonaStore | None = None
+
+
+def use_store(store: PersonaStore) -> None:
+    global _store
+    _store = store
+
+
+def _s() -> PersonaStore:
+    if _store is None:
+        raise RuntimeError("persona store is not configured (runtime calls use_store)")
+    return _store
+
+
 def init() -> None:
-    dbsync.create_all(metadata)
+    _s().create_schema()
 
 
 def add(chat_id: int, ts: int, my_text: str, ctx: str) -> None:
-    values = {"chat_id": chat_id, "ts": ts, "my_text": my_text, "ctx": ctx, "emb": None}
-    dbsync.execute(lambda _d: persona.insert().values(**values))
+    _s().insert(chat_id, ts, my_text, ctx)
 
 
 def clear() -> None:
     """Korpusni tozalaydi (build_persona qayta-qurishi takror yozmasligi uchun)."""
-    dbsync.execute(lambda _d: delete(persona))
+    _s().delete_all()
 
 
 def count() -> int:
-    r = dbsync.fetch_one(select(func.count()).select_from(persona))
-    return int(r[0]) if r else 0
+    return _s().count()
+
+
+def latest_texts(limit: int) -> list[str]:
+    """Eng so'nggi yig'ilgan xabarlar (ko'rsatish uchun)."""
+    return _s().latest_texts(limit)
 
 
 # ----------------------- embedding -----------------------
@@ -68,14 +83,14 @@ def build_embeddings(batch: int = 128) -> int:
     m = _embedder()
     if m is None:
         return 0
-    rows = dbsync.fetch(select(persona.c.id, persona.c.my_text).where(persona.c.emb.is_(None)))
+    rows = _s().rows_without_embedding()
     done = 0
     for i in range(0, len(rows), batch):
         chunk = rows[i : i + batch]
         vecs = embed([r[1] for r in chunk])
-        dbsync.transaction(
+        _s().set_embeddings(
             [
-                _set_emb(rid, np.asarray(v, dtype=np.float32).tobytes())
+                (rid, np.asarray(v, dtype=np.float32).tobytes())
                 for (rid, _), v in zip(chunk, vecs, strict=False)
             ]
         )
@@ -84,17 +99,9 @@ def build_embeddings(batch: int = 128) -> int:
     return done
 
 
-def _set_emb(rid: int, blob: bytes) -> Any:
-    return lambda _d: update(persona).where(persona.c.id == rid).values(emb=blob)
-
-
 def reload_matrix() -> None:
     global _MAT, _IDS, _TEXTS
-    rows = dbsync.fetch(
-        select(persona.c.id, persona.c.my_text, persona.c.ctx, persona.c.emb).where(
-            persona.c.emb.is_not(None)
-        )
-    )
+    rows = _s().rows_with_embedding()
     _IDS = [r[0] for r in rows]
     _TEXTS = [(r[1], r[2] or "") for r in rows]
     _MAT = np.vstack([np.frombuffer(r[3], dtype=np.float32) for r in rows]) if rows else None
@@ -102,7 +109,7 @@ def reload_matrix() -> None:
 
 def _overlap(query: str, k: int) -> list[tuple[str, str]]:
     """Zaxira: token-kesishish bo'yicha eng o'xshash javoblar (embeddingsiz)."""
-    rows = dbsync.fetch(select(persona.c.my_text, persona.c.ctx))
+    rows = _s().all_texts()
     qt = set(query.lower().split())
     if not qt:
         return [(r[0], r[1] or "") for r in rows[:k]]

@@ -8,18 +8,14 @@ persona uchun). Keyin xohlasangiz qayta ishga tushirib yangilaysiz.
 CHATS bo'sh bo'lsa — barcha dialoglardan. Aniq guruhlarni cheklash uchun ID qo'shing.
 """
 
-import asyncio
 import os
 import sys
 from typing import Any
 
 from pyrogram import Client
 from pyrogram.enums import ChatType
-from sqlalchemy import select
 
 from aibot import config
-from aibot.infrastructure import dbsync
-from aibot.infrastructure.schema import persona as persona_t
 from aibot.modules.persona.application import persona
 
 # Qamrov (qaror): guruhlar + shaxsiy DM'lar. Kanal va botlar CHIQARILADI (shovqin).
@@ -89,9 +85,8 @@ async def targets_of(app: Any) -> list[int]:
 
 
 def _preview(limit: int = 6) -> None:
-    rows = dbsync.fetch(select(persona_t.c.my_text).order_by(persona_t.c.id.desc()).limit(limit))
     print("\n— Namuna (yig'ilgan oxirgi xabarlaringiz):")
-    for (t,) in rows:
+    for t in persona.latest_texts(limit):
         print(f"  • {t[:90]}")
 
 
@@ -133,7 +128,3 @@ async def main() -> Any:
     print(f"✅ Tayyor. Embedding: {done}. Korpus: {persona.count()}.")
     if TEST:
         _preview()
-
-
-if __name__ == "__main__":
-    asyncio.run(main())

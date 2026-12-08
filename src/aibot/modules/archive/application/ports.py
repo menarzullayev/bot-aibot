@@ -1,0 +1,23 @@
+"""Port of the archive module: what the archive needs from storage (0008.45).
+
+The SQLAlchemy implementation lives in aibot.infrastructure.archive_store and is installed by the
+runtime (use_store), so this layer does not import infrastructure.
+"""
+
+from typing import Any, Protocol
+
+
+class ArchiveStore(Protocol):
+    def create_schema(self) -> None: ...
+
+    def insert_ignore(self, row: dict[str, Any]) -> None: ...
+
+    def update_msg(self, msg_id: int, values: dict[str, Any]) -> None: ...
+
+    def fill_meta(self, msg_id: int, from_id: int, reply_to: int | None) -> None: ...
+
+    def get_msg(self, msg_id: int) -> dict[str, Any] | None: ...
+
+    def add_edit(self, msg_id: int, ts: int, old_text: str) -> None: ...
+
+    def max_msg_id(self, chat_id: int) -> int: ...

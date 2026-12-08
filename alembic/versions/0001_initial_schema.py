@@ -23,6 +23,7 @@ depends_on: str | Sequence[str] | None = None
 
 _ID = sa.BigInteger().with_variant(sa.Integer(), "sqlite")
 _KEY = sa.String(255).with_variant(sa.Text(), "sqlite")
+_BIG = sa.BigInteger().with_variant(sa.Integer(), "sqlite")
 
 
 def _pk(name: str, type_: sa.types.TypeEngine) -> sa.Column:  # type: ignore[type-arg]
@@ -48,7 +49,7 @@ def upgrade() -> None:
         sa.Column("chat_id", _ID),
         sa.Column("role", sa.Text),
         sa.Column("content", sa.Text),
-        sa.Column("ts", sa.Integer),
+        sa.Column("ts", _BIG),
         index=("chat_id", "ts"),
     )
     _create(

@@ -29,10 +29,8 @@ from pyrogram.handlers import (
     EditedMessageHandler,
     MessageHandler,
 )
-from sqlalchemy import func, or_, select, update
 
-from aibot.infrastructure import dbsync
-from aibot.infrastructure.schema import arc_edits, arc_msgs, metadata
+from aibot.modules.archive.application.ports import ArchiveStore
 from aibot.modules.voice.application import voicecmd  # STT uchun (lokal kurigram-audio socket)
 
 # --------------------------- konfiguratsiya ---------------------------
@@ -67,19 +65,24 @@ TTL_KINDS = ("photo", "video", "voice", "video_note")
 
 
 # ------------------------------- baza -------------------------------
-# SQLAlchemy (0008.45): the same tables and columns on SQLite, PostgreSQL and MySQL.
+# Storage goes through the ArchiveStore port; the runtime installs the SQL implementation.
+
+_store: ArchiveStore | None = None
+
+
+def use_store(store: ArchiveStore) -> None:
+    global _store
+    _store = store
+
+
+def _s() -> ArchiveStore:
+    if _store is None:
+        raise RuntimeError("archive store is not configured (runtime calls use_store)")
+    return _store
 
 
 def init() -> None:
-    dbsync.create_all(metadata)
-    # Migratsiya: twin (dialog dataseti) uchun kim yozgani va nimaga javob ekani kerak.
-    # Eski bazada ustunlar yo'q — ularni qo'shadi, mavjud ma'lumotga tegmaydi.
-    dbsync.ensure_columns(arc_msgs)
-
-
-def _row_dicts(stmt: Any) -> list[dict[str, Any]]:
-    names = [c.name for c in arc_msgs.c]
-    return [dict(zip(names, row, strict=False)) for row in dbsync.fetch(stmt)]
+    _s().create_schema()
 
 
 def save_msg(
@@ -93,25 +96,22 @@ def save_msg(
     reply_to: int | None = None,
 ) -> None:
     """Xabarni bazaga yozadi. Takroriy chaqiruv mavjud yozuvni O'ZGARTIRMAYDI."""
-    values = {
-        "msg_id": msg_id,
-        "chat_id": chat_id,
-        "date": date,
-        "kind": kind,
-        "text": text,
-        "ttl": ttl,
-        "from_id": from_id,
-        "reply_to": reply_to,
-    }
-    dbsync.execute(lambda d: dbsync.upsert(d, arc_msgs, values, ("msg_id",), ignore=True))
-
-
-def _update(values: dict[str, Any], msg_id: int) -> None:
-    dbsync.execute(lambda _d: update(arc_msgs).where(arc_msgs.c.msg_id == msg_id).values(**values))
+    _s().insert_ignore(
+        {
+            "msg_id": msg_id,
+            "chat_id": chat_id,
+            "date": date,
+            "kind": kind,
+            "text": text,
+            "ttl": ttl,
+            "from_id": from_id,
+            "reply_to": reply_to,
+        }
+    )
 
 
 def set_copy(msg_id: int, grp_msg_id: int, method: str) -> None:
-    _update({"grp_msg_id": grp_msg_id, "method": method}, msg_id)
+    _s().update_msg(msg_id, {"grp_msg_id": grp_msg_id, "method": method})
 
 
 def fill_meta(msg_id: int, from_id: int, reply_to: int | None) -> None:
@@ -123,25 +123,19 @@ def fill_meta(msg_id: int, from_id: int, reply_to: int | None) -> None:
     ularni shu funksiya bilan to'ldiradi. `grp_msg_id` va boshqa maydonlarga
     tegilmaydi.
     """
-    dbsync.execute(
-        lambda _d: (
-            update(arc_msgs)
-            .where(
-                arc_msgs.c.msg_id == msg_id,
-                or_(arc_msgs.c.from_id.is_(None), arc_msgs.c.from_id == 0),
-            )
-            .values(from_id=from_id, reply_to=reply_to)
-        )
-    )
+    _s().fill_meta(msg_id, from_id, reply_to)
 
 
 def set_stt(msg_id: int, stt: str) -> None:
-    _update({"stt": stt}, msg_id)
+    _s().update_msg(msg_id, {"stt": stt})
+
+
+def set_text(msg_id: int, text: str) -> None:
+    _s().update_msg(msg_id, {"text": text})
 
 
 def get_msg(msg_id: int) -> dict[str, Any] | None:
-    rows = _row_dicts(select(arc_msgs).where(arc_msgs.c.msg_id == msg_id))
-    return rows[0] if rows else None
+    return _s().get_msg(msg_id)
 
 
 def mark_deleted(msg_id: int, ts: int) -> dict[str, Any] | None:
@@ -149,22 +143,16 @@ def mark_deleted(msg_id: int, ts: int) -> dict[str, Any] | None:
     row = get_msg(msg_id)
     if not row:
         return None
-    _update({"deleted_at": ts}, msg_id)
+    _s().update_msg(msg_id, {"deleted_at": ts})
     return row
 
 
 def add_edit(msg_id: int, ts: int, old_text: str) -> None:
-    values = {"msg_id": msg_id, "ts": ts, "old_text": old_text}
-    dbsync.execute(lambda _d: arc_edits.insert().values(**values))
-
-
-def set_text(msg_id: int, text: str) -> None:
-    _update({"text": text}, msg_id)
+    _s().add_edit(msg_id, ts, old_text)
 
 
 def max_msg_id(chat_id: int) -> int:
-    r = dbsync.fetch_one(select(func.max(arc_msgs.c.msg_id)).where(arc_msgs.c.chat_id == chat_id))
-    return int((r[0] if r else 0) or 0)
+    return _s().max_msg_id(chat_id)
 
 
 # --------------------------- sof funksiyalar ---------------------------

@@ -17,6 +17,7 @@ from sqlalchemy import (
 )
 
 _ID = BigInteger().with_variant(Integer(), "sqlite")  # Telegram ids: 64-bit on every engine
+_BIG = BigInteger().with_variant(Integer(), "sqlite")  # 64-bit timestamps where INTEGER is 32-bit
 _KEY = String(255).with_variant(Text(), "sqlite")  # text primary keys; MySQL needs a length
 
 metadata = MetaData()
@@ -44,7 +45,9 @@ history = Table(
     Column("chat_id", _ID),
     Column("role", Text),
     Column("content", Text),
-    Column("ts", Integer),
+    # Nanoseconds since 1970 for new rows (old rows: seconds, so they sort first). Seconds tied
+    # the user and assistant turn of one reply and their order was arbitrary.
+    Column("ts", _BIG),
     Index("ix_history", "chat_id", "ts"),
 )
 contacts = Table(
