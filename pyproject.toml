@@ -10,7 +10,7 @@ dependencies = [
     "python-dotenv==1.2.4",
     "structlog==26.1.0",
     "prometheus-client==0.26.0",
-    "sentry-sdk==3.0.1",
+    "sentry-sdk>=3.0.2,<4",
     "anthropic==2.18.0",
     "numpy==2.5.5",
     # RAG embedding (uz/ru/en). Yo'q bo'lsa persona.py token-overlap zaxira rejimga o'tadi.
