@@ -21,6 +21,7 @@ import contextlib
 import os
 import sqlite3
 import time
+from typing import Any
 
 from pyrogram import filters
 from pyrogram.errors import FloodWait
@@ -30,8 +31,8 @@ from pyrogram.handlers import (
     MessageHandler,
 )
 
-import config  # .env ni yuklaydi va DB_PATH beradi
-import voicecmd  # STT uchun (lokal kurigram-audio socket)
+from aibot import config  # .env ni yuklaydi va DB_PATH beradi
+from aibot.modules.voice.application import voicecmd  # STT uchun (lokal kurigram-audio socket)
 
 # --------------------------- konfiguratsiya ---------------------------
 
@@ -73,7 +74,7 @@ def _db() -> sqlite3.Connection:
     return c
 
 
-def db_exec(sql: str, args: tuple = ()) -> None:
+def db_exec(sql: str, args: tuple[Any, ...] = ()) -> None:
     c = _db()
     c.execute(sql, args)
     c.commit()
@@ -159,14 +160,14 @@ def set_stt(msg_id: int, stt: str) -> None:
     db_exec("UPDATE arc_msgs SET stt=? WHERE msg_id=?", (stt, msg_id))
 
 
-def get_msg(msg_id: int) -> dict | None:
+def get_msg(msg_id: int) -> dict[str, Any] | None:
     c = _db()
     row = c.execute("SELECT * FROM arc_msgs WHERE msg_id=?", (msg_id,)).fetchone()
     c.close()
     return dict(row) if row else None
 
 
-def mark_deleted(msg_id: int, ts: int) -> dict | None:
+def mark_deleted(msg_id: int, ts: int) -> dict[str, Any] | None:
     """O'chirilgan deb belgilaydi. Yozuv topilmasa None — bizga tegishli emas."""
     row = get_msg(msg_id)
     if not row:
@@ -185,7 +186,7 @@ def add_edit(msg_id: int, ts: int, old_text: str) -> None:
 # --------------------------- sof funksiyalar ---------------------------
 
 
-def kind_of(message) -> str:
+def kind_of(message: Any) -> str:
     """Xabar turini aniqlaydi. Media caption bilan kelsa ham media deb tanladi."""
     for k in MEDIA_KINDS:
         if getattr(message, k, None):
@@ -195,7 +196,7 @@ def kind_of(message) -> str:
     return "other"
 
 
-def ttl_of(message) -> int:
+def ttl_of(message: Any) -> int:
     """1 = "bir martalik" (view-once / TTL) media, aks holda 0."""
     for k in TTL_KINDS:
         media = getattr(message, k, None)
@@ -204,7 +205,7 @@ def ttl_of(message) -> int:
     return 0
 
 
-def size_of(message) -> int:
+def size_of(message: Any) -> int:
     """Media hajmi (bayt). Noma'lum bo'lsa 0 — masalan photo'da odatda yo'q."""
     for k in MEDIA_KINDS:
         media = getattr(message, k, None)
@@ -226,7 +227,7 @@ def plan_for(kind: str, ttl: int, size: int, max_mb: int) -> str:
     return "resend"
 
 
-def should_archive(message) -> bool:
+def should_archive(message: Any) -> bool:
     """Xabar kuzatilayotgan suhbatga tegishlimi.
 
     Twin (dialog dataseti) uchun suhbatning IKKALA tomoni ham bazaga yoziladi,
@@ -237,7 +238,7 @@ def should_archive(message) -> bool:
     return bool(chat and chat.id in ARCHIVE_FROM)
 
 
-def reply_to_of(message) -> int | None:
+def reply_to_of(message: Any) -> int | None:
     """Javob berilgan xabar id'si (bo'lmasa None) — dialog strukturasi uchun."""
     rid = getattr(message, "reply_to_message_id", None)
     if rid:
@@ -246,7 +247,7 @@ def reply_to_of(message) -> int | None:
     return int(r.id) if r else None
 
 
-def from_id_of(message) -> int:
+def from_id_of(message: Any) -> int:
     u = getattr(message, "from_user", None)
     return int(u.id) if u else 0
 
@@ -286,7 +287,7 @@ def _clip(text: str, limit: int) -> str:
     return text[:limit] + " …[qisqartirildi — to'lig'i bazada]"
 
 
-def _snapshot_note(row: dict, prefix: str) -> str:
+def _snapshot_note(row: dict[str, Any], prefix: str) -> str:
     """Bazadagi yozuvdan guruh xabari matni."""
     parts = [prefix]
     if row.get("stt"):
@@ -301,14 +302,14 @@ def _snapshot_note(row: dict, prefix: str) -> str:
     return _clip("\n".join(parts), TEXT_MAX)
 
 
-def _sender_name(message) -> str:
+def _sender_name(message: Any) -> str:
     u = getattr(message, "from_user", None)
     if not u:
         return "?"
     return " ".join(x for x in (u.first_name, u.last_name) if x) or f"id{u.id}"
 
 
-def _tmp_path(message, kind: str) -> str:
+def _tmp_path(message: Any, kind: str) -> str:
     media = getattr(message, kind, None)
     name = getattr(media, "file_name", None)
     if name:
@@ -318,7 +319,7 @@ def _tmp_path(message, kind: str) -> str:
     return os.path.join(TMP_DIR, f"{message.id}_{name}")
 
 
-async def _send_media(client, kind: str, path: str, caption: str):
+async def _send_media(client: Any, kind: str, path: str, caption: str) -> Any:
     """Yuklab olingan faylni guruhga yuboradi. video_note caption qabul qilmaydi."""
     if kind == "photo":
         return await client.send_photo(GROUP_ID, path, caption=caption)
@@ -336,7 +337,7 @@ async def _send_media(client, kind: str, path: str, caption: str):
     return await client.send_document(GROUP_ID, path, caption=caption)
 
 
-async def _with_floodwait(make_coro, what: str):
+async def _with_floodwait(make_coro: Any, what: str) -> Any:
     """FloodWait'da kutib 3 martagacha qayta uradi. Boshqa xatoda None."""
     for attempt in range(3):
         try:
@@ -352,7 +353,7 @@ async def _with_floodwait(make_coro, what: str):
 
 
 async def copy_to_group(
-    client, message, kind: str, ttl: int, method: str, stt: str = ""
+    client: Any, message: Any, kind: str, ttl: int, method: str, stt: str = ""
 ) -> int | None:
     """Xabarni arxiv guruhiga ko'chiradi. Guruhdagi nusxa id'sini qaytaradi."""
     if method == "forward":
@@ -394,7 +395,7 @@ def _unlink(path: str) -> None:
         os.remove(path)
 
 
-async def _try_stt(message) -> str:
+async def _try_stt(message: Any) -> str:
     """Ovozli xabarni matnga o'giradi. Xato bo'lsa bo'sh satr (arxiv to'xtamaydi)."""
     path = None
     try:
@@ -414,7 +415,7 @@ async def _try_stt(message) -> str:
 # ------------------------------ handlerlar ------------------------------
 
 
-async def _on_message(client, message) -> None:
+async def _on_message(client: Any, message: Any) -> None:
     try:
         kind = kind_of(message)
         ttl = ttl_of(message)
@@ -451,7 +452,7 @@ async def _on_message(client, message) -> None:
         print(f"arxiv: _on_message xato: {e}", flush=True)
 
 
-async def _on_edit(client, message) -> None:
+async def _on_edit(client: Any, message: Any) -> None:
     try:
         old = get_msg(message.id)
         new_text = message.text or message.caption or ""
@@ -487,7 +488,7 @@ async def _on_edit(client, message) -> None:
         print(f"arxiv: _on_edit xato: {e}", flush=True)
 
 
-async def _on_delete(client, messages) -> None:
+async def _on_delete(client: Any, messages: Any) -> None:
     """O'chirilgan xabarlarni belgilaydi.
 
     MUHIM: bu handler filtrsiz ishlaydi va HAMMA chatdagi o'chirishni eshitadi.
@@ -517,7 +518,7 @@ async def _on_delete(client, messages) -> None:
 # ------------------------------ ro'yxatga olish ------------------------------
 
 
-def register(app) -> bool:
+def register(app: Any) -> bool:
     """Handlerlarni ro'yxatga oladi. Yoqilgan bo'lsa True."""
     if not ARCHIVE_FROM or not GROUP_ID:
         return False
@@ -534,7 +535,7 @@ def register(app) -> bool:
     return True
 
 
-async def backfill(app) -> None:
+async def backfill(app: Any) -> None:
     """Bir martalik: suhbatning eski tarixini bazaga yozadi (twin dataseti).
 
     `AIBOT_ARCHIVE_BACKFILL` env bilan boshqariladi: son (nechta xabar) yoki
@@ -573,7 +574,7 @@ async def backfill(app) -> None:
             print(f"arxiv: backfill xato ({uid}): {e}", flush=True)
 
 
-async def catchup(app) -> None:
+async def catchup(app: Any) -> None:
     """Servis o'chiq turgan paytda kelgan xabarlarni qo'lga oladi.
 
     Birinchi ishga tushishda faqat boshlang'ich chiziq belgilanadi — eski

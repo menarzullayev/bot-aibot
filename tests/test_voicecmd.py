@@ -4,9 +4,9 @@
 Ishga tushirish:  venv/bin/python test_voicecmd.py
 """
 
-import config
-import voicecmd
-from voicecmd import parse, to_latin
+from aibot import config
+from aibot.modules.voice.application import voicecmd
+from aibot.modules.voice.application.voicecmd import parse, to_latin
 
 V = config.TTS_VOICE  # default ovoz
 

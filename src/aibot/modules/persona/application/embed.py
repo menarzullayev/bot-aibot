@@ -5,7 +5,7 @@ build_persona.py'ni overlap-rejimda (sentence-transformers'siz) ishlatgan bo'lsa
 keyin u o'rnatilgach shu skript embedding'larni to'ldiradi (tarixni qayta o'qimasdan).
 """
 
-import persona
+from aibot.modules.persona.application import persona
 
 persona.init()
 n = persona.build_embeddings()

@@ -15,10 +15,11 @@ import contextlib
 import json
 import os
 import tempfile
+from typing import Any
 
 import aiohttp
 
-import config
+from aibot import config
 
 PREFIXES = (".tts", ".stt")
 
@@ -77,7 +78,7 @@ class AudioError(RuntimeError):
     """Audio servisga bog'liq, foydalanuvchiga ko'rsatiladigan xato."""
 
 
-def is_own_message(message) -> bool:
+def is_own_message(message: Any) -> bool:
     """Xabarni owner o'zi yozganmi.
 
     `filters.outgoing` ishlatib BO'LMAYDI: Pyrogram Saved Messages'ga yozilgan
@@ -132,7 +133,7 @@ def _short_err(body: str) -> str:
     return str(detail or body)[:150]
 
 
-async def _post(route: str, payload: dict) -> dict:
+async def _post(route: str, payload: dict[str, Any]) -> dict[str, Any]:
     """kurigram-audio servisiga Unix-socket orqali so'rov."""
     sock = config.AUDIO_SOCK
     if not os.path.exists(sock):  # noqa: ASYNC240 - one stat call on a local path, not network I/O
@@ -145,10 +146,11 @@ async def _post(route: str, payload: dict) -> dict:
         body = await r.read()
         if r.status >= 400:
             raise AudioError(_short_err(body.decode(r.charset or "utf-8", errors="replace")))
-        return json.loads(body)
+        data: dict[str, Any] = json.loads(body)
+        return data
 
 
-async def _synthesize(text: str, voice: str) -> dict:
+async def _synthesize(text: str, voice: str) -> dict[str, Any]:
     """Matnni ovozga o'giradi: avval Azure, u ishlamasa MMS (lokal, bepul).
 
     Azure kaliti muddati o'tsa ham `.tts` ishlashda davom etadi.
@@ -161,14 +163,14 @@ async def _synthesize(text: str, voice: str) -> dict:
         return await _post("/tts/mms", {**payload, "voice": _MMS_VOICE.get(voice, "male")})
 
 
-async def _warn(message, text: str) -> None:
+async def _warn(message: Any, text: str) -> None:
     try:
         await message.reply(f"⚠️ {text}")
     except Exception as e:
         print("voicecmd warn xato:", e, flush=True)
 
 
-async def _delete(message) -> None:
+async def _delete(message: Any) -> None:
     try:
         await message.delete()
     except Exception as e:
@@ -180,7 +182,7 @@ def _unlink(path: str) -> None:
         os.unlink(path)
 
 
-async def _cmd_tts(client, message, voice: str, rest: str) -> None:
+async def _cmd_tts(client: Any, message: Any, voice: str, rest: str) -> None:
     reply = message.reply_to_message
     src = rest or (reply and (reply.text or reply.caption)) or ""
     text = src.strip()
@@ -205,7 +207,7 @@ async def _cmd_tts(client, message, voice: str, rest: str) -> None:
     await _delete(message)
 
 
-async def _cmd_stt(client, message) -> None:
+async def _cmd_stt(client: Any, message: Any) -> None:
     reply = message.reply_to_message
     if not (reply and (reply.voice or reply.audio or reply.video_note)):
         await _warn(message, "ovozli xabarga reply qiling")
@@ -228,7 +230,7 @@ async def _cmd_stt(client, message) -> None:
     await _delete(message)
 
 
-async def dispatch(client, message) -> bool:
+async def dispatch(client: Any, message: Any) -> bool:
     """Ovoz buyrug'ini bajaradi.
 
     Prefiks mos kelsa doim True qaytaradi (xato bo'lganda ham) — shunda

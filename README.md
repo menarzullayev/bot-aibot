@@ -32,14 +32,14 @@ Javoblarni dastlab tez-tez kuzating; ishonch ortgach tinch qoldiring.
 # uv va Python 3.14; torch CPU indeksidan olinadi (pyproject.toml):
 UV_PROJECT_ENVIRONMENT=venv uv sync --frozen --no-dev
 
-venv/bin/python login.py        # ALOHIDA session (modbot bilan to'qnashmaydi) -> session.txt
+venv/bin/python -m aibot.runtime.login        # ALOHIDA session (modbot bilan to'qnashmaydi) -> session.txt
 # .env ga ANTHROPIC_API_KEY ni yozing (yoki: export ANTHROPIC_API_KEY=sk-ant-...)
-venv/bin/python build_persona.py # uslub korpusini yig'ish (bir marta, tarixdan)
-venv/bin/python main.py          # ishga tushirish
+venv/bin/python -m aibot.modules.persona.application.build_persona # uslub korpusini yig'ish (bir marta, tarixdan)
+venv/bin/python -m aibot.runtime.main  # ishga tushirish
 ```
 
 Agar `build_persona.py` ni sentence-transformers'siz ishlatgan bo'lsangiz (overlap-rejim),
-keyin embedding'ni qayta crawl'siz to'ldirish: `venv/bin/python embed.py`.
+keyin embedding'ni qayta crawl'siz to'ldirish: `venv/bin/python -m aibot.modules.persona.application.embed`.
 
 ## Fayllar
 - `main.py` — userbot handlerlari + Claude javob generatsiyasi + guardrail.

@@ -8,10 +8,11 @@ Embedding (sentence-transformers) bo'lmasa — token-overlap zaxira izlash ishla
 """
 
 import sqlite3
+from typing import Any
 
 import numpy as np
 
-from config import DB_PATH, EMBED_MODEL, RAG_TOPK
+from aibot.config import DB_PATH, EMBED_MODEL, RAG_TOPK
 
 _EMB = None
 _EMB_FAILED = False
@@ -61,7 +62,7 @@ def count() -> int:
 
 
 # ----------------------- embedding -----------------------
-def _embedder():
+def _embedder() -> Any:
     global _EMB, _EMB_FAILED
     if _EMB is None and not _EMB_FAILED:
         try:
@@ -123,7 +124,7 @@ def _overlap(query: str, k: int) -> list[tuple[str, str]]:
     if not qt:
         return [(r[0], r[1] or "") for r in rows[:k]]
 
-    def sc(row):
+    def sc(row: Any) -> Any:
         toks = set((str(row[0]) + " " + str(row[1] or "")).lower().split())
         return len(qt & toks)
 

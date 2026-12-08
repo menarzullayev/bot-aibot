@@ -65,8 +65,7 @@ select = [
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["."]
-exclude = ["^tests/"]
+files = ["src/aibot"]
 
 [[tool.mypy.overrides]]
 # kuricrypt and the speech and embedding packages ship no type information (installed, no py.typed).
@@ -81,21 +80,3 @@ pythonpath = [".", "tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
-# Temporary (0007.6): the modules predate typing. Remove these relaxations module by module.
-[[tool.mypy.overrides]]
-module = ["archive", "build_persona", "config", "embed", "extract_mem", "guardrails", "login", "main", "media", "persona", "store", "voicecmd"]
-disallow_untyped_defs = false
-disallow_incomplete_defs = false
-disallow_untyped_calls = false
-disallow_any_generics = false
-warn_return_any = false
-
-# main.py reads .text from Anthropic content blocks without narrowing them (union-attr, 0007.6 temporary).
-[[tool.mypy.overrides]]
-module = ["main"]
-disable_error_code = ["union-attr", "arg-type"]
-
-# os.getuid exists on Linux only; CI and the server are Linux.
-[[tool.mypy.overrides]]
-module = ["config"]
-disable_error_code = ["attr-defined"]

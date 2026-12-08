@@ -18,19 +18,19 @@ import shutil
 import subprocess
 import tempfile
 import time
+from typing import Any
 
 import anthropic
 from pyrogram import Client, filters, idle
 from pyrogram.enums import ChatAction, ParseMode
 from pyrogram.handlers import MessageHandler
 
-import archive
-import config
-import guardrails
-import media
-import persona
-import store
-import voicecmd
+from aibot import config
+from aibot.infrastructure import store
+from aibot.modules.archive.application import archive
+from aibot.modules.guardrails.domain import guardrails
+from aibot.modules.persona.application import persona
+from aibot.modules.voice.application import media, voicecmd
 
 SIGN = "\n\n<spoiler>🤖 AI-bot (avtomatik javob)</spoiler>"
 SIGN_MARK = "AI-bot (avtomatik javob)"  # owner'ning o'z javobini ajratish uchun
@@ -85,7 +85,7 @@ _FACTS: str | None = None
 MY_ID = 0
 RATE: dict[int, list[float]] = {}
 LAST_REPLY: dict[int, str] = {}
-_BG: list = []
+_BG: list[Any] = []
 
 SYSTEM_TMPL = """Sen {name}san — haqiqiy odam. Isming: {name}. Telegram'da tanishlaring \
 bilan yozishyapsan. Hech qachon o'zingni sun'iy intellekt yoki bot ekaningni aytma.
@@ -137,7 +137,7 @@ def build_system(query: str, chat_id: int) -> str:
     return "\n\n".join(parts)
 
 
-def _flatten_history(history: list[dict]) -> str:
+def _flatten_history(history: list[dict[str, Any]]) -> str:
     lines = []
     for turn in history:
         role = "Foydalanuvchi" if turn.get("role") == "user" else "Sen"
@@ -173,7 +173,9 @@ def _claude_cli(full_prompt: str, model: str) -> str:
     return r.stdout.strip()
 
 
-def generate(query: str, image: dict | None, history: list[dict], chat_id: int):
+def generate(
+    query: str, image: dict[str, Any] | None, history: list[dict[str, Any]], chat_id: int
+) -> Any:
     system = build_system(query, chat_id)
     convo = _flatten_history(history)
     note = "\n[Foydalanuvchi rasm yubordi — matn asosida javob ber.]" if image else ""
@@ -191,17 +193,20 @@ def generate(query: str, image: dict | None, history: list[dict], chat_id: int):
     # FALLBACK: Anthropic API — KILL-SWITCH (org o'chirilgan bo'lsa ishlamaydi)
     if config.DISABLE_AI:
         return "", 0, 0
-    blocks: list = [image] if image else []
+    blocks: list[Any] = [image] if image else []
     blocks.append({"type": "text", "text": query})
     msgs = [*history, {"role": "user", "content": blocks}]
     r = llm().messages.create(
-        model=config.MODEL, max_tokens=config.MAX_TOKENS, system=system, messages=msgs
+        model=config.MODEL,
+        max_tokens=config.MAX_TOKENS,
+        system=system,
+        messages=msgs,  # type: ignore[arg-type]  # SDK message TypedDicts; blocks are dicts
     )
-    text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+    text = "".join(getattr(b, "text", "") for b in r.content if getattr(b, "type", "") == "text")
     return text.strip(), r.usage.input_tokens, r.usage.output_tokens
 
 
-def gen_summary(convo: str):
+def gen_summary(convo: str) -> Any:
     sys_p = (
         "Quyidagi suhbatdan bu kontakt haqida 1-2 jumlali juda qisqa xulosa "
         "yoz (kim, nima haqida gaplashildi, muhim faktlar). O'zbekcha, quruq."
@@ -224,12 +229,12 @@ def gen_summary(convo: str):
         system=sys_p,
         messages=[{"role": "user", "content": convo[:6000]}],
     )
-    text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+    text = "".join(getattr(b, "text", "") for b in r.content if getattr(b, "type", "") == "text")
     return text.strip(), r.usage.input_tokens, r.usage.output_tokens
 
 
 # ----------------------- yordamchilar -----------------------
-def who_of(u) -> str:
+def who_of(u: Any) -> str:
     return ("@" + u.username) if (u and u.username) else (u.first_name if u else "?")
 
 
@@ -253,7 +258,7 @@ def handoff_reasons(text: str, uid: int) -> set[str]:
     return r
 
 
-async def notify_owner(message, text: str, reasons: set[str], kind: str) -> None:
+async def notify_owner(message: Any, text: str, reasons: set[str], kind: str) -> None:
     u = message.from_user
     who = who_of(u)
     store.esc_add(message.chat.id, u.id if u else 0, who, text, ",".join(sorted(reasons)))
@@ -272,7 +277,7 @@ async def notify_owner(message, text: str, reasons: set[str], kind: str) -> None
         print("notify xato:", e, flush=True)
 
 
-async def extract_input(message):
+async def extract_input(message: Any) -> Any:
     """(query_text, image_block|None, media_type) qaytaradi."""
     if message.voice or message.audio:
         tmp = tempfile.mkdtemp(prefix="aibotv_")
@@ -310,7 +315,7 @@ async def maybe_summarize(chat_id: int, name: str) -> None:
 
 
 # ----------------------- asosiy handler (kiruvchi) -----------------------
-async def handle(client, message):
+async def handle(client: Any, message: Any) -> Any:
     try:
         u = message.from_user
         if not u or u.id == MY_ID:
@@ -379,7 +384,7 @@ async def handle(client, message):
 
 
 # ----------------------- owner buyruqlari + takeover (chiquvchi) -----------------------
-async def resolve_uid(message, parts):
+async def resolve_uid(message: Any, parts: Any) -> Any:
     if message.reply_to_message and message.reply_to_message.from_user:
         return message.reply_to_message.from_user.id
     if len(parts) > 1:
@@ -395,7 +400,7 @@ def stats_text() -> str:
     t = store.stat_today()
     w = store.stat_range(7)
 
-    def row(d):
+    def row(d: Any) -> Any:
         return (
             f"javob {d.get('replies', 0)} · eskalatsiya {d.get('escalations', 0)} · "
             f"handoff {d.get('handoffs', 0)} · token {d.get('in_tokens', 0)}→"
@@ -419,7 +424,7 @@ def queue_text() -> str:
     return "\n".join(out)
 
 
-async def run_command(message, txt: str) -> None:
+async def run_command(message: Any, txt: str) -> None:
     parts = txt.split()
     cmd = parts[0].lower()
     arg = parts[1].lower() if len(parts) > 1 else ""
@@ -476,16 +481,16 @@ async def run_command(message, txt: str) -> None:
         await message.reply(f"xato: {e}")
 
 
-async def _own_msg_filter(_, __, m):
+async def _own_msg_filter(_: Any, __: Any, m: Any) -> Any:
     return voicecmd.is_own_message(m)
 
 
-async def voice_handle(client, message):
+async def voice_handle(client: Any, message: Any) -> Any:
     """`.tts` / `.stt` — owner o'zi yozgan har qanday chatda."""
     await voicecmd.dispatch(client, message)
 
 
-async def owner_handle(client, message):
+async def owner_handle(client: Any, message: Any) -> Any:
     try:
         txt = message.text or ""
         # Ovoz buyruqlarini voice_handle bajaradi; bu yerda faqat chetlab
@@ -505,7 +510,7 @@ async def owner_handle(client, message):
 
 
 # ----------------------- haftalik xulosa -----------------------
-async def weekly_digest():
+async def weekly_digest() -> Any:
     while True:
         await asyncio.sleep(7 * 86400)
         try:
@@ -522,7 +527,7 @@ async def weekly_digest():
             print("weekly xato:", e, flush=True)
 
 
-async def main():
+async def main() -> Any:
     global MY_ID
     if not config.SESSION_STRING:
         raise SystemExit("Session yo'q — avval `python login.py` ishga tushiring.")
@@ -575,7 +580,7 @@ async def main():
     if os.getenv("AIBOT_DEBUG_UPDATES"):
         from pyrogram.handlers import RawUpdateHandler
 
-        async def _dbg_raw(client, update, users, chats):
+        async def _dbg_raw(client: Any, update: Any, users: Any, chats: Any) -> Any:
             print(f"[dbg] {type(update).__name__}", flush=True)
 
         app.add_handler(RawUpdateHandler(_dbg_raw), group=-1)
@@ -594,7 +599,7 @@ async def main():
             f"facts={'bor' if load_facts() else 'yo`q'}",
             flush=True,
         )
-    await idle()
+    await idle()  # type: ignore[no-untyped-call]  # pyrogram idle() has no annotations
     await app.stop()
 
 
