@@ -14,7 +14,9 @@ from aiohttp import web
 
 import voicecmd
 
-pytestmark = pytest.mark.skipif(not hasattr(socket, "AF_UNIX") or os.name == "nt", reason="needs Unix sockets")
+pytestmark = pytest.mark.skipif(
+    not hasattr(socket, "AF_UNIX") or os.name == "nt", reason="needs Unix sockets"
+)
 
 
 def run(handler, scenario, monkeypatch):
@@ -22,8 +24,15 @@ def run(handler, scenario, monkeypatch):
         seen = []
 
         async def record(request):
-            seen.append({"method": request.method, "path": request.path, "host": request.headers.get("Host"),
-                         "type": request.content_type, "body": await request.read()})
+            seen.append(
+                {
+                    "method": request.method,
+                    "path": request.path,
+                    "host": request.headers.get("Host"),
+                    "type": request.content_type,
+                    "body": await request.read(),
+                }
+            )
             return await handler(request)
 
         app = web.Application()
@@ -49,19 +58,32 @@ def reply(status=200, text="{}"):
 
 
 def test_post_goes_over_the_socket(monkeypatch):
-    result, seen = run(reply(200, '{"path": "/tmp/a.ogg"}'),
-                       lambda: voicecmd._post("/tts/azure", {"text": "salom ü", "voice": "madina"}), monkeypatch)
-    assert result == {"path": "/tmp/a.ogg"}
-    assert seen == [{"method": "POST", "path": "/tts/azure", "host": "kurigram-audio", "type": "application/json",
-                     "body": seen[0]["body"]}]
+    result, seen = run(
+        reply(200, '{"path": "/tmp/a.ogg"}'),
+        lambda: voicecmd._post("/tts/azure", {"text": "salom ü", "voice": "madina"}),
+        monkeypatch,
+    )
+    assert result == {"path": "/tmp/a.ogg"}  # noqa: S108 - fake path in a test
+    assert seen == [
+        {
+            "method": "POST",
+            "path": "/tts/azure",
+            "host": "kurigram-audio",
+            "type": "application/json",
+            "body": seen[0]["body"],
+        }
+    ]
     assert json.loads(seen[0]["body"]) == {"text": "salom ü", "voice": "madina"}
 
 
-@pytest.mark.parametrize("status,body,message", [
-    (400, '{"detail": "bad voice"}', "bad voice"),
-    (500, "plain failure", "plain failure"),
-    (503, "x" * 400, "x" * 150),
-])
+@pytest.mark.parametrize(
+    ("status", "body", "message"),
+    [
+        (400, '{"detail": "bad voice"}', "bad voice"),
+        (500, "plain failure", "plain failure"),
+        (503, "x" * 400, "x" * 150),
+    ],
+)
 def test_error_status_is_an_audio_error(monkeypatch, status, body, message):
     async def scenario():
         with pytest.raises(voicecmd.AudioError) as err:
@@ -74,7 +96,7 @@ def test_error_status_is_an_audio_error(monkeypatch, status, body, message):
 
 def test_non_json_success_is_a_value_error(monkeypatch):
     async def scenario():
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError):  # noqa: PT011 - any ValueError from the parser is the behaviour under test
             await voicecmd._post("/tts/mms", {})
         return True
 
@@ -88,7 +110,7 @@ def test_azure_failure_falls_back_to_mms(monkeypatch):
         return web.Response(text='{"path": "/tmp/b.ogg"}')
 
     result, seen = run(handler, lambda: voicecmd._synthesize("salom", "madina"), monkeypatch)
-    assert result == {"path": "/tmp/b.ogg"}
+    assert result == {"path": "/tmp/b.ogg"}  # noqa: S108 - fake path in a test
     assert [s["path"] for s in seen] == ["/tts/azure", "/tts/mms"]
     assert json.loads(seen[1]["body"])["voice"] == "female"
 

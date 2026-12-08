@@ -11,6 +11,7 @@ xarajat hisobi, analitika (/aistats, eskalatsiya jurnali, haftalik xulosa).
 """
 
 import asyncio
+import contextlib
 import html
 import os
 import shutil
@@ -35,13 +36,39 @@ SIGN = "\n\n<spoiler>🤖 AI-bot (avtomatik javob)</spoiler>"
 SIGN_MARK = "AI-bot (avtomatik javob)"  # owner'ning o'z javobini ajratish uchun
 
 HANDOFF_KW = {
-    "botmisan", "bot mi", "botsan", "sen botmi", "sun'iy intellekt", "sun'iy idrok",
-    "chatgpt", "robotmi", "jonli odam", "real odam", "odam bilan gaplash",
-    "operator", "menga odam", "tirik odam", "ты бот", "живой человек", "оператор",
+    "botmisan",
+    "bot mi",
+    "botsan",
+    "sen botmi",
+    "sun'iy intellekt",
+    "sun'iy idrok",
+    "chatgpt",
+    "robotmi",
+    "jonli odam",
+    "real odam",
+    "odam bilan gaplash",
+    "operator",
+    "menga odam",
+    "tirik odam",
+    "ты бот",
+    "живой человек",
+    "оператор",
 }
 ANGER_KW = {
-    "ahmoq", "tentak", "jinni", "nafratlan", "jahlim", "g'azab", "bezor qilma",
-    "jonimga tegding", "uyat", "yolg'onchi", "aldama", "идиот", "дурак", "ненавижу",
+    "ahmoq",
+    "tentak",
+    "jinni",
+    "nafratlan",
+    "jahlim",
+    "g'azab",
+    "bezor qilma",
+    "jonimga tegding",
+    "uyat",
+    "yolg'onchi",
+    "aldama",
+    "идиот",
+    "дурак",
+    "ненавижу",
 }
 
 app = Client(
@@ -102,9 +129,7 @@ def build_system(query: str, chat_id: int) -> str:
     parts = [SYSTEM_TMPL.format(name=config.NAME, examples=examples)]
     facts = load_facts()
     if facts:
-        parts.append(
-            "FAKTLAR (aniq ma'lumot — faqat shulardan foydalan, to'qima):\n" + facts
-        )
+        parts.append("FAKTLAR (aniq ma'lumot — faqat shulardan foydalan, to'qima):\n" + facts)
     summary, _ = store.contact_get(chat_id)
     if summary:
         parts.append("BU KONTAKT HAQIDA (avvalgi suhbatlardan):\n" + summary)
@@ -120,8 +145,11 @@ def _flatten_history(history: list[dict]) -> str:
         if isinstance(c, str):
             txt = c
         else:
-            txt = " ".join(b.get("text", "") for b in (c or [])
-                           if isinstance(b, dict) and b.get("type") == "text")
+            txt = " ".join(
+                b.get("text", "")
+                for b in (c or [])
+                if isinstance(b, dict) and b.get("type") == "text"
+            )
         if txt.strip():
             lines.append(f"{role}: {txt.strip()}")
     return "\n".join(lines)
@@ -132,9 +160,13 @@ def _claude_cli(full_prompt: str, model: str) -> str:
     ANTHROPIC_API_KEY env'dan olib tashlanadi: aks holda claude -p disabled-org
     kalitini ishlatib "disabled organization" xatosi beradi. Kalitsiz => obuna."""
     _env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
-    r = subprocess.run(
+    r = subprocess.run(  # noqa: S603 - fixed argv from config, no shell
         [config.CLAUDE_BIN, "-p", "--model", model],
-        input=full_prompt, capture_output=True, text=True, timeout=120, env=_env,
+        input=full_prompt,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=_env,
     )
     if r.returncode != 0:
         raise RuntimeError(f"claude -p rc={r.returncode}: {r.stderr[:200]}")
@@ -145,8 +177,10 @@ def generate(query: str, image: dict | None, history: list[dict], chat_id: int):
     system = build_system(query, chat_id)
     convo = _flatten_history(history)
     note = "\n[Foydalanuvchi rasm yubordi — matn asosida javob ber.]" if image else ""
-    full = (f"{system}\n\n--- SUHBAT TARIXI ---\n{convo}\n"
-            f"Foydalanuvchi: {query}{note}\nSen (faqat javob matnini yoz, izohsiz):")
+    full = (
+        f"{system}\n\n--- SUHBAT TARIXI ---\n{convo}\n"
+        f"Foydalanuvchi: {query}{note}\nSen (faqat javob matnini yoz, izohsiz):"
+    )
     # ASOSIY: claude -p (obuna, token-siz)
     try:
         text = _claude_cli(full, config.MODEL)
@@ -168,12 +202,15 @@ def generate(query: str, image: dict | None, history: list[dict], chat_id: int):
 
 
 def gen_summary(convo: str):
-    sys_p = ("Quyidagi suhbatdan bu kontakt haqida 1-2 jumlali juda qisqa xulosa "
-             "yoz (kim, nima haqida gaplashildi, muhim faktlar). O'zbekcha, quruq.")
+    sys_p = (
+        "Quyidagi suhbatdan bu kontakt haqida 1-2 jumlali juda qisqa xulosa "
+        "yoz (kim, nima haqida gaplashildi, muhim faktlar). O'zbekcha, quruq."
+    )
     # ASOSIY: claude -p (obuna)
     try:
-        text = _claude_cli(f"{sys_p}\n\n--- SUHBAT ---\n{convo[:6000]}\n\nXulosa:",
-                           config.MODEL_LIGHT)
+        text = _claude_cli(
+            f"{sys_p}\n\n--- SUHBAT ---\n{convo[:6000]}\n\nXulosa:", config.MODEL_LIGHT
+        )
         if text:
             return text, 0, 0
     except Exception as e:
@@ -182,8 +219,10 @@ def gen_summary(convo: str):
     if config.DISABLE_AI:
         return "", 0, 0
     r = llm().messages.create(
-        model=config.MODEL_LIGHT, max_tokens=150,
-        system=sys_p, messages=[{"role": "user", "content": convo[:6000]}],
+        model=config.MODEL_LIGHT,
+        max_tokens=150,
+        system=sys_p,
+        messages=[{"role": "user", "content": convo[:6000]}],
     )
     text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
     return text.strip(), r.usage.input_tokens, r.usage.output_tokens
@@ -304,7 +343,7 @@ async def handle(client, message):
         try:
             await app.read_chat_history(chat_id)
             await app.send_chat_action(chat_id, ChatAction.TYPING)
-        except Exception:
+        except Exception:  # noqa: S110 - best-effort; the caller handles a missing value
             pass
 
         hist = store.hist_recent(chat_id, config.HISTORY_TURNS * 2)
@@ -322,10 +361,8 @@ async def handle(client, message):
         if reply == LAST_REPLY.get(chat_id):  # takror javobni yubormaymiz
             return
 
-        try:
+        with contextlib.suppress(Exception):
             await app.send_chat_action(chat_id, ChatAction.TYPING)
-        except Exception:
-            pass
         await asyncio.sleep(min(1.0 + len(reply) / 30.0, 4.0))
 
         await message.reply(html.escape(reply) + SIGN, parse_mode=ParseMode.HTML)
@@ -365,9 +402,7 @@ def stats_text() -> str:
             f"{d.get('out_tokens', 0)}"
         )
 
-    media_t = "  ".join(
-        f"{k[6:]}:{v}" for k, v in sorted(t.items()) if k.startswith("media_")
-    )
+    media_t = "  ".join(f"{k[6:]}:{v}" for k, v in sorted(t.items()) if k.startswith("media_"))
     return (
         f"📊 <b>aibot statistika</b>\n\n<b>Bugun:</b> {row(t)}\n<b>7 kun:</b> {row(w)}\n"
         f"<b>Media (bugun):</b> {media_t or '—'}"
@@ -379,10 +414,8 @@ def queue_text() -> str:
     if not rows:
         return "✅ Ochiq eskalatsiya yo'q."
     out = ["🗂 <b>Ochiq eskalatsiyalar</b> (/aidone &lt;id&gt;):"]
-    for eid, who, cats, text, ts in rows[:20]:
-        out.append(
-            f"<code>{eid}</code> [{cats}] {html.escape(who)}: {html.escape(text[:60])}"
-        )
+    for eid, who, cats, text, _ts in rows[:20]:
+        out.append(f"<code>{eid}</code> [{cats}] {html.escape(who)}: {html.escape(text[:60])}")
     return "\n".join(out)
 
 
@@ -517,9 +550,7 @@ async def main():
             MessageHandler(handle, (dm_f | grp_f) & ~filters.bot & ~filters.service),
             group=0,
         )
-        app.add_handler(
-            MessageHandler(owner_handle, filters.outgoing & ~filters.service), group=1
-        )
+        app.add_handler(MessageHandler(owner_handle, filters.outgoing & ~filters.service), group=1)
     # Ovoz buyruqlari ALOHIDA guruhda va `filters.outgoing`SIZ: Pyrogram
     # Saved Messages'dagi xabarni outgoing deb hisoblamaydi, shuning uchun
     # owner_handle u yerda hech qachon chaqirilmaydi.
