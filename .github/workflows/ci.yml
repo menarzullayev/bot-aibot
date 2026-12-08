@@ -12,6 +12,4 @@ jobs:
   ci:
     uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1
     with:
-      # AGENTS.md, LICENSE and SECURITY.md arrive in PR4; removed there (0007.17).
-      required-files: false
       coverage-source: "src"
