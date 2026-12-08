@@ -7,6 +7,7 @@ Tezkor narsalar (rate-limit, takror-dedup) main.py'da xotirada (RAMda) saqlanadi
 
 import sqlite3
 import time
+from typing import Any
 
 from aibot.config import DB_PATH
 
@@ -147,7 +148,7 @@ def hist_add(chat_id: int, role: str, content: str) -> None:
     c.close()
 
 
-def hist_recent(chat_id: int, limit: int) -> list[dict]:
+def hist_recent(chat_id: int, limit: int) -> list[dict[str, Any]]:
     c = db()
     rows = c.execute(
         "SELECT role, content FROM history WHERE chat_id=? ORDER BY ts DESC LIMIT ?",
@@ -199,7 +200,7 @@ def esc_add(chat_id: int, uid: int, who: str, text: str, cats: str) -> None:
     c.close()
 
 
-def esc_open() -> list[tuple]:
+def esc_open() -> list[tuple[Any, ...]]:
     c = db()
     r = c.execute(
         "SELECT id, who, cats, text, ts FROM escalations WHERE done=0 ORDER BY ts DESC"

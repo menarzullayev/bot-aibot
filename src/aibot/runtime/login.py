@@ -7,13 +7,14 @@ Natija session.txt ga yoziladi (uni hech kimga bermang, repo'ga qo'shmang).
 """
 
 import asyncio
+from typing import Any
 
 from pyrogram import Client
 
 from aibot import config
 
 
-async def main():
+async def main() -> Any:
     async with Client(
         "aibot_login", api_id=config.API_ID, api_hash=config.API_HASH, in_memory=True
     ) as app:

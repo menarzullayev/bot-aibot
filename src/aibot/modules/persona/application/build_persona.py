@@ -11,6 +11,7 @@ CHATS bo'sh bo'lsa — barcha dialoglardan. Aniq guruhlarni cheklash uchun ID qo
 import asyncio
 import os
 import sys
+from typing import Any
 
 from pyrogram import Client
 from pyrogram.enums import ChatType
@@ -40,12 +41,12 @@ if TEST:
     MAX_CHATS = MAX_CHATS or 3
 
 
-def _mine(m, my_id) -> bool:
+def _mine(m: Any, my_id: Any) -> bool:
     txt = m.text or m.caption
     return bool(m.from_user and m.from_user.id == my_id and txt and len(txt) >= MIN_LEN)
 
 
-async def collect_chat(app, cid, my_id) -> int:
+async def collect_chat(app: Any, cid: Any, my_id: Any) -> int:
     """Chatni yangidan eskiga qarab o'qiydi va MENING xabarlarimni yig'adi.
 
     To'xtash sharti: MINE_TARGET ta xabarim to'plandi YOKI chat tarixi tugadi.
@@ -72,7 +73,7 @@ async def collect_chat(app, cid, my_id) -> int:
     return n
 
 
-async def targets_of(app) -> list[int]:
+async def targets_of(app: Any) -> list[int]:
     if _ENV_CHATS:
         out = list(_ENV_CHATS)
     elif CHATS:
@@ -93,7 +94,7 @@ def _preview(limit: int = 6) -> None:
         print(f"  • {t[:90]}")
 
 
-async def main():
+async def main() -> Any:
     if TEST:
         print(
             f"🧪 TEST rejimi: {MAX_CHATS} chat, har biridan ≤{MINE_TARGET} mening "

@@ -8,6 +8,7 @@ Ikkalasi ham ixtiyoriy: kerakli paket yo'q bo'lsa, None qaytaradi (tizim ishlayv
 
 import base64
 import os
+from typing import Any
 
 from aibot.config import WHISPER_MODEL
 
@@ -15,7 +16,7 @@ _WHISPER = None
 _WHISPER_FAILED = False
 
 
-def _whisper():
+def _whisper() -> Any:
     global _WHISPER, _WHISPER_FAILED
     if _WHISPER is None and not _WHISPER_FAILED:
         try:
@@ -50,7 +51,7 @@ _MIME = {
 }
 
 
-def image_block(path: str) -> dict | None:
+def image_block(path: str) -> dict[str, Any] | None:
     """Rasmni Claude messages API uchun image content-blokga aylantiradi."""
     try:
         ext = os.path.splitext(path)[1].lower()
