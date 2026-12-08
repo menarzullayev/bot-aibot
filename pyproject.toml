@@ -69,9 +69,10 @@ files = ["."]
 exclude = ["^tests/"]
 
 [[tool.mypy.overrides]]
-# kuricrypt ships no type information.
-module = ["kuricrypt.*"]
+# kuricrypt and the speech and embedding packages ship no type information (installed, no py.typed).
+module = ["kuricrypt.*", "faster_whisper.*", "sentence_transformers.*"]
 ignore_missing_imports = true
+disable_error_code = ["import-untyped"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --import-mode=importlib --strict-markers"
