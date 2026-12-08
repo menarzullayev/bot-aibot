@@ -15,8 +15,8 @@ import sys
 from pyrogram import Client
 from pyrogram.enums import ChatType
 
-import config
-import persona
+from aibot import config
+from aibot.modules.persona.application import persona
 
 # Qamrov (qaror): guruhlar + shaxsiy DM'lar. Kanal va botlar CHIQARILADI (shovqin).
 ALLOWED_TYPES = {ChatType.PRIVATE, ChatType.GROUP, ChatType.SUPERGROUP}

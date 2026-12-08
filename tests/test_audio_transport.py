@@ -12,7 +12,7 @@ import tempfile
 import pytest
 from aiohttp import web
 
-import voicecmd
+from aibot.modules.voice.application import voicecmd
 
 pytestmark = pytest.mark.skipif(
     not hasattr(socket, "AF_UNIX") or os.name == "nt", reason="needs Unix sockets"

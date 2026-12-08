@@ -11,7 +11,7 @@ import sqlite3
 
 import numpy as np
 
-from config import DB_PATH, EMBED_MODEL, RAG_TOPK
+from aibot.config import DB_PATH, EMBED_MODEL, RAG_TOPK
 
 _EMB = None
 _EMB_FAILED = False

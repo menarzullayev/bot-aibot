@@ -10,7 +10,7 @@ import asyncio
 
 from pyrogram import Client
 
-import config
+from aibot import config
 
 
 async def main():

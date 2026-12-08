@@ -9,7 +9,7 @@ Ikkalasi ham ixtiyoriy: kerakli paket yo'q bo'lsa, None qaytaradi (tizim ishlayv
 import base64
 import os
 
-from config import WHISPER_MODEL
+from aibot.config import WHISPER_MODEL
 
 _WHISPER = None
 _WHISPER_FAILED = False

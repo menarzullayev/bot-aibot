@@ -8,7 +8,7 @@ Type=simple
 User=nsn
 WorkingDirectory=/home/nsn/Telegram/aibot
 Environment=HOME=/home/nsn
-ExecStart=/home/nsn/Telegram/aibot/venv/bin/python -u /home/nsn/Telegram/aibot/main.py
+ExecStart=/home/nsn/Telegram/aibot/venv/bin/python -u -m aibot.runtime.main
 Restart=always
 RestartSec=10
 NoNewPrivileges=true

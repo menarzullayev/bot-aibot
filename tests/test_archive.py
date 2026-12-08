@@ -4,7 +4,7 @@
 Ishga tushirish:  venv/bin/python test_archive.py
 """
 
-import archive
+from aibot.modules.archive.application import archive
 
 MB = 1024 * 1024
 

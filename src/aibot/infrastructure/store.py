@@ -8,7 +8,7 @@ Tezkor narsalar (rate-limit, takror-dedup) main.py'da xotirada (RAMda) saqlanadi
 import sqlite3
 import time
 
-from config import DB_PATH
+from aibot.config import DB_PATH
 
 
 def db() -> sqlite3.Connection:

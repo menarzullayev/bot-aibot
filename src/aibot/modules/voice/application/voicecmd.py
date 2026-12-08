@@ -18,7 +18,7 @@ import tempfile
 
 import aiohttp
 
-import config
+from aibot import config
 
 PREFIXES = (".tts", ".stt")
 

@@ -7,7 +7,8 @@ Maxfiy qiymatlar (session, API kalit) kod ichida EMAS — env yoki session.txt o
 
 import os
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+# Repository root (this file is src/aibot/config.py): .env, aibot.db and facts.md live there.
+_HERE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def _load_dotenv() -> None:

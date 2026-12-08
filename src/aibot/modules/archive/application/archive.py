@@ -30,8 +30,8 @@ from pyrogram.handlers import (
     MessageHandler,
 )
 
-import config  # .env ni yuklaydi va DB_PATH beradi
-import voicecmd  # STT uchun (lokal kurigram-audio socket)
+from aibot import config  # .env ni yuklaydi va DB_PATH beradi
+from aibot.modules.voice.application import voicecmd  # STT uchun (lokal kurigram-audio socket)
 
 # --------------------------- konfiguratsiya ---------------------------
 
