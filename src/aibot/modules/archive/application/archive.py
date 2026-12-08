@@ -32,6 +32,7 @@ from pyrogram.handlers import (
 
 from aibot.modules.archive.application.ports import ArchiveStore
 from aibot.modules.voice.application import voicecmd  # STT uchun (lokal kurigram-audio socket)
+from aibot.observability.context_kurigram import log_context
 
 # --------------------------- konfiguratsiya ---------------------------
 
@@ -387,6 +388,7 @@ async def _try_stt(message: Any) -> str:
 # ------------------------------ handlerlar ------------------------------
 
 
+@log_context
 async def _on_message(client: Any, message: Any) -> None:
     try:
         kind = kind_of(message)
@@ -424,6 +426,7 @@ async def _on_message(client: Any, message: Any) -> None:
         print(f"arxiv: _on_message xato: {e}", flush=True)
 
 
+@log_context
 async def _on_edit(client: Any, message: Any) -> None:
     try:
         old = get_msg(message.id)
@@ -460,6 +463,7 @@ async def _on_edit(client: Any, message: Any) -> None:
         print(f"arxiv: _on_edit xato: {e}", flush=True)
 
 
+@log_context
 async def _on_delete(client: Any, messages: Any) -> None:
     """O'chirilgan xabarlarni belgilaydi.
 
