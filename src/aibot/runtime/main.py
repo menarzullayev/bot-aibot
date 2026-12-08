@@ -28,7 +28,9 @@ from pyrogram.handlers import MessageHandler
 
 from aibot import config
 from aibot.infrastructure import store
+from aibot.infrastructure.observability import health, metrics
 from aibot.infrastructure.observability.cli import run_cli
+from aibot.infrastructure.observability.logging import configure_logging
 from aibot.modules.archive.application import archive
 from aibot.modules.guardrails.domain import guardrails
 from aibot.modules.persona.application import persona
@@ -264,6 +266,8 @@ async def notify_owner(message: Any, text: str, reasons: set[str], kind: str) ->
     u = message.from_user
     who = who_of(u)
     store.esc_add(message.chat.id, u.id if u else 0, who, text, ",".join(sorted(reasons)))
+    for reason in reasons:
+        metrics.ESCALATIONS.labels(reason=reason).inc()
     store.stat_inc("escalations" if kind == "GUARDRAIL" else "handoffs")
     icon = "🛡" if kind == "GUARDRAIL" else "🙋"
     print(f"{icon} {kind} [{','.join(sorted(reasons))}] {who}: {text[:45]!r}", flush=True)
@@ -332,6 +336,7 @@ async def handle(client: Any, message: Any) -> Any:
             return
 
         query, image, mtype = await extract_input(message)
+        metrics.MESSAGES.labels(kind=mtype or "empty").inc()
         if not query and not image:
             return
         if query is None:
@@ -373,6 +378,8 @@ async def handle(client: Any, message: Any) -> Any:
         await asyncio.sleep(min(1.0 + len(reply) / 30.0, 4.0))
 
         await message.reply(html.escape(reply) + SIGN, parse_mode=ParseMode.HTML)
+        health.mark_telegram_ok()
+        metrics.REPLIES.inc()
         LAST_REPLY[chat_id] = reply
         print(f"💬 [{mtype}] {who_of(u)}: {query[:40]!r} -> {reply[:40]!r}", flush=True)
 
@@ -382,6 +389,7 @@ async def handle(client: Any, message: Any) -> Any:
         store.stat_inc(f"media_{mtype}")
         _BG.append(asyncio.create_task(maybe_summarize(chat_id, who_of(u))))
     except Exception as e:
+        metrics.ERRORS.labels(kind="handler").inc()
         print("handle xato:", type(e).__name__, e, flush=True)
 
 
@@ -541,6 +549,9 @@ async def main() -> Any:
     await app.start()
     me = await app.get_me()
     MY_ID = me.id
+    health.mark_telegram_ok()
+    _BG.append(asyncio.create_task(_telegram_watchdog()))
+    _probes = await health.start_server(_db_ok)
     if not config.VOICE_ONLY:
         try:
             persona.reload_matrix()
@@ -602,10 +613,32 @@ async def main() -> Any:
             flush=True,
         )
     await idle()  # type: ignore[no-untyped-call]  # pyrogram idle() has no annotations
+    await _probes.cleanup()
     await app.stop()
 
 
+def _db_ok() -> bool:
+    try:
+        with contextlib.closing(store.db()) as conn:
+            conn.execute("SELECT 1").fetchone()
+    except Exception:
+        return False
+    return True
+
+
+async def _telegram_watchdog() -> None:
+    """Records the time of a successful Telegram call; /ready reads it (0008.22)."""
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await app.get_me()
+            health.mark_telegram_ok()
+        except Exception as e:
+            print("watchdog xato:", type(e).__name__, flush=True)
+
+
 def _cli(argv: list[str]) -> int:
+    configure_logging()
     asyncio.run(main())
     return 0
 
