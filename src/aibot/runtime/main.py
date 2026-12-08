@@ -16,6 +16,7 @@ import html
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from typing import Any
@@ -27,6 +28,7 @@ from pyrogram.handlers import MessageHandler
 
 from aibot import config
 from aibot.infrastructure import store
+from aibot.infrastructure.observability.cli import run_cli
 from aibot.modules.archive.application import archive
 from aibot.modules.guardrails.domain import guardrails
 from aibot.modules.persona.application import persona
@@ -603,5 +605,10 @@ async def main() -> Any:
     await app.stop()
 
 
-if __name__ == "__main__":
+def _cli(argv: list[str]) -> int:
     asyncio.run(main())
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover - entry guard; run_cli is tested through _cli
+    sys.exit(run_cli(_cli, sys.argv[1:]))
