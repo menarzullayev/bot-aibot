@@ -154,3 +154,34 @@ def drop_all(metadata: MetaData) -> None:
             await conn.run_sync(metadata.drop_all)
 
     _run(drop())
+
+
+def ensure_history_id(table: Table) -> None:
+    """Old `history` tables have no id. Rebuild them with one, keeping rows in their insert order.
+
+    New rows get ids in insert order, so ORDER BY (ts, id) is the reply order, also for rows
+    written in the same second. Runs once: a table that has the id is left alone.
+    """
+
+    def rebuild(sync_conn: Any) -> None:
+        insp = inspect(sync_conn)
+        if not insp.has_table(table.name):
+            return
+        if "id" in {c["name"] for c in insp.get_columns(table.name)}:
+            return
+        sqlite = sync_conn.dialect.name == "sqlite"
+        if sqlite:  # the old index name would clash with the new table's index
+            sync_conn.execute(text(f"DROP INDEX IF EXISTS ix_{table.name}"))
+        sync_conn.execute(text(f"ALTER TABLE {table.name} RENAME TO {table.name}_legacy"))
+        table.create(sync_conn)
+        order = "ORDER BY ts, rowid" if sqlite else "ORDER BY ts"
+        cols = "chat_id, role, content, ts"
+        copy = f"INSERT INTO {table.name} ({cols}) SELECT {cols} FROM {table.name}_legacy {order}"  # noqa: S608  # fixed names
+        sync_conn.execute(text(copy))
+        sync_conn.execute(text(f"DROP TABLE {table.name}_legacy"))
+
+    async def run() -> None:
+        async with _engine().begin() as conn:
+            await conn.run_sync(rebuild)
+
+    _run(run())

@@ -23,7 +23,6 @@ depends_on: str | Sequence[str] | None = None
 
 _ID = sa.BigInteger().with_variant(sa.Integer(), "sqlite")
 _KEY = sa.String(255).with_variant(sa.Text(), "sqlite")
-_BIG = sa.BigInteger().with_variant(sa.Integer(), "sqlite")
 
 
 def _pk(name: str, type_: sa.types.TypeEngine) -> sa.Column:  # type: ignore[type-arg]
@@ -38,20 +37,50 @@ def _create(name: str, *columns: sa.Column, index: tuple[str, ...] | None = None
         op.create_index(f"ix_{name}", name, list(index), unique=False)
 
 
+def _history() -> None:
+    """history: created with an id; a table from the old code (no id) is rebuilt in insert order."""
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    if not insp.has_table("history"):
+        op.create_table(
+            "history",
+            sa.Column("id", _ID, primary_key=True, autoincrement=True),
+            sa.Column("chat_id", _ID),
+            sa.Column("role", sa.Text),
+            sa.Column("content", sa.Text),
+            sa.Column("ts", sa.Integer),
+        )
+        op.create_index("ix_history", "history", ["chat_id", "ts"], unique=False)
+        return
+    if "id" in {c["name"] for c in insp.get_columns("history")}:
+        return
+    sqlite = bind.dialect.name == "sqlite"
+    if sqlite:  # the old index name would clash with the new table's index
+        op.execute("DROP INDEX IF EXISTS ix_history")
+    op.rename_table("history", "history_legacy")
+    op.create_table(
+        "history",
+        sa.Column("id", _ID, primary_key=True, autoincrement=True),
+        sa.Column("chat_id", _ID),
+        sa.Column("role", sa.Text),
+        sa.Column("content", sa.Text),
+        sa.Column("ts", sa.Integer),
+    )
+    op.create_index("ix_history", "history", ["chat_id", "ts"], unique=False)
+    order = "ORDER BY ts, rowid" if sqlite else "ORDER BY ts"
+    cols = "chat_id, role, content, ts"
+    copy = f"INSERT INTO history ({cols}) SELECT {cols} FROM history_legacy {order}"  # noqa: S608  # fixed names
+    op.execute(copy)
+    op.drop_table("history_legacy")
+
+
 def upgrade() -> None:
     _create("kv", _pk("k", _KEY), sa.Column("v", sa.Text))
     _create("blocklist", _pk("uid", _ID))
     _create("vip", _pk("uid", _ID))
     _create("chat_off", _pk("chat_id", _ID))
     _create("takeover", _pk("chat_id", _ID), sa.Column("until_ts", sa.Integer))
-    _create(
-        "history",
-        sa.Column("chat_id", _ID),
-        sa.Column("role", sa.Text),
-        sa.Column("content", sa.Text),
-        sa.Column("ts", _BIG),
-        index=("chat_id", "ts"),
-    )
+    _history()
     _create(
         "contacts",
         _pk("chat_id", _ID),

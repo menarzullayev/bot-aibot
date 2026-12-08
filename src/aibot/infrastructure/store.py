@@ -32,6 +32,7 @@ from aibot.infrastructure.schema import (
 
 def init() -> None:
     dbsync.create_all(metadata)
+    dbsync.ensure_history_id(history)
 
 
 def ping() -> None:
@@ -115,7 +116,7 @@ def takeover_active(chat_id: int) -> bool:
 
 # ----------------------- doimiy suhbat tarixi -----------------------
 def hist_add(chat_id: int, role: str, content: str) -> None:
-    values = {"chat_id": chat_id, "role": role, "content": content, "ts": time.time_ns()}
+    values = {"chat_id": chat_id, "role": role, "content": content, "ts": int(time.time())}
     dbsync.execute(lambda _d: history.insert().values(**values))
 
 
@@ -123,7 +124,7 @@ def hist_recent(chat_id: int, limit: int) -> list[dict[str, Any]]:
     rows = dbsync.fetch(
         select(history.c.role, history.c.content)
         .where(history.c.chat_id == chat_id)
-        .order_by(desc(history.c.ts))
+        .order_by(desc(history.c.ts), desc(history.c.id))
         .limit(limit)
     )
     return [{"role": r[0], "content": r[1]} for r in reversed(rows)]

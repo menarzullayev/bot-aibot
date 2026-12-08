@@ -55,6 +55,9 @@ def test_existing_sqlite3_database_keeps_rows_and_gains_the_new_columns(
     con = sqlite3.connect(old)
     con.executescript(LEGACY_DDL)
     con.execute("INSERT INTO kv VALUES ('global_pause', '1')")
+    # Two turns of one reply, written in the same second: their order must survive the rebuild.
+    con.execute("INSERT INTO history VALUES (-100, 'user', 'savol', 500)")
+    con.execute("INSERT INTO history VALUES (-100, 'assistant', 'javob', 500)")
     con.execute("INSERT INTO blocklist VALUES (5)")
     con.execute("INSERT INTO contacts VALUES (-100, 'Ali', 'do''st', 3, 1)")
     con.execute(
@@ -78,6 +81,10 @@ def test_existing_sqlite3_database_keeps_rows_and_gains_the_new_columns(
     store.init()
     assert store.paused() is True
     assert store.blocked() == {5}
+    assert store.hist_recent(-100, 10) == [
+        {"role": "user", "content": "savol"},
+        {"role": "assistant", "content": "javob"},
+    ]
     dbsync.reset_engines()
 
 
