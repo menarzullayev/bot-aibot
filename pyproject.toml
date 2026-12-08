@@ -36,6 +36,9 @@ dev = [
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "ruff==0.17.6",
+    "pytest-timeout==2.4.0",
+    "pytest-randomly==5.1.0",
+    "pytest-xdist==3.8.0",
 ]
 
 # CPU wheels, as the README installed them (`--index-url .../whl/cpu`).
@@ -87,6 +90,7 @@ ignore_missing_imports = true
 disable_error_code = ["import-untyped"]
 
 [tool.pytest.ini_options]
+timeout = 60
 addopts = "-ra --import-mode=importlib --strict-markers"
 testpaths = ["tests"]
 pythonpath = [".", "tests"]
@@ -132,3 +136,8 @@ DEP002 = [
     "asyncmy",  # loaded by name from DATABASE_URL (0008.43)
     "cryptography",  # asyncmy MySQL auth (caching_sha2_password)
 ]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
