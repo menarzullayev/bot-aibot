@@ -12,9 +12,6 @@ jobs:
   ci:
     uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1
     with:
-      # Flat layout until PR2 (src/aibot). Docs come in PR4.
+      # AGENTS.md, LICENSE and SECURITY.md arrive in PR4; removed there (0007.17).
       required-files: false
-      fluent-check: false
-      coverage-source: "."
-      # legacy lines without tests; restored to 80 in PR3 (decision 0008.16)
-      diff-cover-min: 0
+      coverage-source: "src"
