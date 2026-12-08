@@ -28,9 +28,11 @@ from pyrogram.handlers import MessageHandler
 
 from aibot import config
 from aibot.infrastructure import store
+from aibot.infrastructure.archive_store import SqlArchiveStore
 from aibot.infrastructure.observability import health, metrics
 from aibot.infrastructure.observability.cli import run_cli
 from aibot.infrastructure.observability.logging import configure_logging
+from aibot.infrastructure.persona_store import SqlPersonaStore
 from aibot.modules.archive.application import archive
 from aibot.modules.guardrails.domain import guardrails
 from aibot.modules.persona.application import persona
@@ -539,6 +541,9 @@ async def weekly_digest() -> Any:
 
 async def main() -> Any:
     global MY_ID
+    # Composition root: the application modules get their SQL stores here (0008.45).
+    archive.use_store(SqlArchiveStore())
+    persona.use_store(SqlPersonaStore())
     if not config.SESSION_STRING:
         raise SystemExit("Session yo'q — avval `python login.py` ishga tushiring.")
     if not config.VOICE_ONLY and not config.ANTHROPIC_API_KEY:
@@ -619,8 +624,7 @@ async def main() -> Any:
 
 def _db_ok() -> bool:
     try:
-        with contextlib.closing(store.db()) as conn:
-            conn.execute("SELECT 1").fetchone()
+        store.ping()
     except Exception:
         return False
     return True

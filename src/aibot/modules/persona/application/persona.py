@@ -7,12 +7,12 @@ RAG: kiruvchi savolga eng o'xshash o'tmish javoblaringiz topilib, Claude'ga
 Embedding (sentence-transformers) bo'lmasa — token-overlap zaxira izlash ishlaydi.
 """
 
-import sqlite3
 from typing import Any
 
 import numpy as np
 
-from aibot.config import DB_PATH, EMBED_MODEL, RAG_TOPK
+from aibot.config import EMBED_MODEL, RAG_TOPK
+from aibot.modules.persona.application.ports import PersonaStore
 
 _EMB = None
 _EMB_FAILED = False
@@ -21,44 +21,40 @@ _IDS: list[int] = []
 _TEXTS: list[tuple[str, str]] = []  # (my_text, ctx)
 
 
-def db() -> sqlite3.Connection:
-    return sqlite3.connect(DB_PATH)
+_store: PersonaStore | None = None
+
+
+def use_store(store: PersonaStore) -> None:
+    global _store
+    _store = store
+
+
+def _s() -> PersonaStore:
+    if _store is None:
+        raise RuntimeError("persona store is not configured (runtime calls use_store)")
+    return _store
 
 
 def init() -> None:
-    c = db()
-    c.execute(
-        "CREATE TABLE IF NOT EXISTS persona("
-        "id INTEGER PRIMARY KEY, chat_id INTEGER, ts INTEGER, "
-        "my_text TEXT, ctx TEXT, emb BLOB)"
-    )
-    c.commit()
-    c.close()
+    _s().create_schema()
 
 
 def add(chat_id: int, ts: int, my_text: str, ctx: str) -> None:
-    c = db()
-    c.execute(
-        "INSERT INTO persona(chat_id,ts,my_text,ctx,emb) VALUES(?,?,?,?,NULL)",
-        (chat_id, ts, my_text, ctx),
-    )
-    c.commit()
-    c.close()
+    _s().insert(chat_id, ts, my_text, ctx)
 
 
 def clear() -> None:
     """Korpusni tozalaydi (build_persona qayta-qurishi takror yozmasligi uchun)."""
-    c = db()
-    c.execute("DELETE FROM persona")
-    c.commit()
-    c.close()
+    _s().delete_all()
 
 
 def count() -> int:
-    c = db()
-    n = c.execute("SELECT COUNT(*) FROM persona").fetchone()[0]
-    c.close()
-    return int(n)
+    return _s().count()
+
+
+def latest_texts(limit: int) -> list[str]:
+    """Eng so'nggi yig'ilgan xabarlar (ko'rsatish uchun)."""
+    return _s().latest_texts(limit)
 
 
 # ----------------------- embedding -----------------------
@@ -87,29 +83,25 @@ def build_embeddings(batch: int = 128) -> int:
     m = _embedder()
     if m is None:
         return 0
-    c = db()
-    rows = c.execute("SELECT id, my_text FROM persona WHERE emb IS NULL").fetchall()
+    rows = _s().rows_without_embedding()
     done = 0
     for i in range(0, len(rows), batch):
         chunk = rows[i : i + batch]
         vecs = embed([r[1] for r in chunk])
-        for (rid, _), v in zip(chunk, vecs, strict=False):
-            c.execute(
-                "UPDATE persona SET emb=? WHERE id=?",
-                (np.asarray(v, dtype=np.float32).tobytes(), rid),
-            )
+        _s().set_embeddings(
+            [
+                (rid, np.asarray(v, dtype=np.float32).tobytes())
+                for (rid, _), v in zip(chunk, vecs, strict=False)
+            ]
+        )
         done += len(chunk)
-    c.commit()
-    c.close()
     reload_matrix()
     return done
 
 
 def reload_matrix() -> None:
     global _MAT, _IDS, _TEXTS
-    c = db()
-    rows = c.execute("SELECT id, my_text, ctx, emb FROM persona WHERE emb IS NOT NULL").fetchall()
-    c.close()
+    rows = _s().rows_with_embedding()
     _IDS = [r[0] for r in rows]
     _TEXTS = [(r[1], r[2] or "") for r in rows]
     _MAT = np.vstack([np.frombuffer(r[3], dtype=np.float32) for r in rows]) if rows else None
@@ -117,9 +109,7 @@ def reload_matrix() -> None:
 
 def _overlap(query: str, k: int) -> list[tuple[str, str]]:
     """Zaxira: token-kesishish bo'yicha eng o'xshash javoblar (embeddingsiz)."""
-    c = db()
-    rows = c.execute("SELECT my_text, ctx FROM persona").fetchall()
-    c.close()
+    rows = _s().all_texts()
     qt = set(query.lower().split())
     if not qt:
         return [(r[0], r[1] or "") for r in rows[:k]]

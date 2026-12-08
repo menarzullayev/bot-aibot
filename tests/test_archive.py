@@ -4,7 +4,19 @@
 Ishga tushirish:  venv/bin/python test_archive.py
 """
 
+from aibot.infrastructure import dbsync
+from aibot.infrastructure.schema import arc_edits, arc_msgs
 from aibot.modules.archive.application import archive
+from sqlalchemy import delete
+
+
+def _purge_msg(msg_id: int) -> None:
+    dbsync.execute(lambda _d: delete(arc_msgs).where(arc_msgs.c.msg_id == msg_id))
+
+
+def _purge_edits(msg_id: int) -> None:
+    dbsync.execute(lambda _d: delete(arc_edits).where(arc_edits.c.msg_id == msg_id))
+
 
 MB = 1024 * 1024
 
@@ -126,7 +138,7 @@ def test_dialog_ikki_tomon_saqlanadi():
     """Twin dataseti: ikkala tomon + reply bog'lanishi bazada turishi kerak."""
     archive.init()
     for i in (999010, 999011):
-        archive.db_exec("DELETE FROM arc_msgs WHERE msg_id=?", (i,))
+        _purge_msg(i)
 
     archive.save_msg(999010, 42, 1700000000, "text", "u yozdi", 0, from_id=42)
     archive.save_msg(
@@ -140,7 +152,7 @@ def test_dialog_ikki_tomon_saqlanadi():
     assert b["reply_to"] == 999010
 
     for i in (999010, 999011):
-        archive.db_exec("DELETE FROM arc_msgs WHERE msg_id=?", (i,))
+        _purge_msg(i)
 
 
 def test_header_ttl_belgisi():
@@ -160,8 +172,8 @@ def test_header_stt():
 
 def test_roundtrip_db():
     archive.init()
-    archive.db_exec("DELETE FROM arc_msgs WHERE msg_id=999001")
-    archive.db_exec("DELETE FROM arc_edits WHERE msg_id=999001")
+    _purge_msg(999001)
+    _purge_edits(999001)
 
     archive.save_msg(999001, 42, 1700000000, "text", "salom", 0)
     row = archive.get_msg(999001)
@@ -185,17 +197,17 @@ def test_roundtrip_db():
     # noma'lum id — None qaytishi kerak (bizga tegishli bo'lmagan o'chirish)
     assert archive.mark_deleted(999999123, 1700000300) is None
 
-    archive.db_exec("DELETE FROM arc_msgs WHERE msg_id=999001")
-    archive.db_exec("DELETE FROM arc_edits WHERE msg_id=999001")
+    _purge_msg(999001)
+    _purge_edits(999001)
 
 
 def test_save_msg_takroriy_yozmaydi():
     archive.init()
-    archive.db_exec("DELETE FROM arc_msgs WHERE msg_id=999002")
+    _purge_msg(999002)
     archive.save_msg(999002, 42, 1700000000, "text", "birinchi", 0)
     archive.save_msg(999002, 42, 1700000000, "text", "ikkinchi", 0)
     assert archive.get_msg(999002)["text"] == "birinchi"  # ustiga yozmaydi
-    archive.db_exec("DELETE FROM arc_msgs WHERE msg_id=999002")
+    _purge_msg(999002)
 
 
 if __name__ == "__main__":

@@ -21,7 +21,10 @@ async def main() -> Any:
         s = await app.export_session_string()
     with open("session.txt", "w") as f:  # noqa: ASYNC230 - one-off login script, not on the event-loop hot path
         f.write(s)
-    print("\n✅ session.txt yozildi. Endi: export ANTHROPIC_API_KEY=... && python build_persona.py")
+    print(
+        "\n✅ session.txt yozildi. Endi: export ANTHROPIC_API_KEY=... && "
+        "python -m aibot.runtime.build_persona"
+    )
 
 
 if __name__ == "__main__":

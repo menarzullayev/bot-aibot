@@ -5,7 +5,6 @@ temporary SQLite file, never the owner's aibot.db.
 """
 
 import pytest
-from aibot.infrastructure import store
 from aibot.infrastructure.store import (
     block,
     blocked,
@@ -36,7 +35,7 @@ def test_check_flags_the_guarded_topics(text: str, expected: set[str]) -> None:
 
 @pytest.fixture
 def state(tmp_path, monkeypatch):
-    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "aibot.db"))
+    monkeypatch.setattr("aibot.config.DB_PATH", str(tmp_path / "aibot.db"))
     init()
     return tmp_path
 

@@ -8,7 +8,6 @@ persona uchun). Keyin xohlasangiz qayta ishga tushirib yangilaysiz.
 CHATS bo'sh bo'lsa — barcha dialoglardan. Aniq guruhlarni cheklash uchun ID qo'shing.
 """
 
-import asyncio
 import os
 import sys
 from typing import Any
@@ -86,11 +85,8 @@ async def targets_of(app: Any) -> list[int]:
 
 
 def _preview(limit: int = 6) -> None:
-    c = persona.db()
-    rows = c.execute("SELECT my_text FROM persona ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    c.close()
     print("\n— Namuna (yig'ilgan oxirgi xabarlaringiz):")
-    for (t,) in rows:
+    for t in persona.latest_texts(limit):
         print(f"  • {t[:90]}")
 
 
@@ -132,7 +128,3 @@ async def main() -> Any:
     print(f"✅ Tayyor. Embedding: {done}. Korpus: {persona.count()}.")
     if TEST:
         _preview()
-
-
-if __name__ == "__main__":
-    asyncio.run(main())

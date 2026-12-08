@@ -12,13 +12,15 @@ from prometheus_client import REGISTRY
 
 
 def test_db_check_is_true_for_a_working_database(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "aibot.db"))
+    monkeypatch.setattr("aibot.config.DB_PATH", str(tmp_path / "aibot.db"))
 
     assert runtime_main._db_ok() is True
 
 
 def test_db_check_is_false_when_the_database_cannot_open(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "missing-dir" / "x" / "aibot.db"))
+    monkeypatch.setenv(
+        "DATABASE_URL", "sqlite+aiosqlite:///" + str(tmp_path / "missing-dir" / "x" / "aibot.db")
+    )
 
     assert runtime_main._db_ok() is False
 
@@ -47,7 +49,7 @@ def test_watchdog_records_a_successful_telegram_call(monkeypatch) -> None:
 
 
 def test_escalation_is_counted_per_reason(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "aibot.db"))
+    monkeypatch.setattr("aibot.config.DB_PATH", str(tmp_path / "aibot.db"))
     store.init()
     sent: list[str] = []
 

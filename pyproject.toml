@@ -11,6 +11,14 @@ dependencies = [
     "structlog==26.1.0",
     "prometheus-client==0.26.0",
     "sentry-sdk>=3.0.2,<4",
+    # Database (0008.43, 0008.45): one codebase on SQLite, PostgreSQL and MySQL.
+    "sqlalchemy[asyncio]>=2.1.10,<3",
+    "alembic>=1.20.1,<2",
+    "aiosqlite>=0.22.1,<0.23",
+    "asyncpg>=0.32.0,<0.33",
+    "asyncmy>=0.2.18,<0.3",
+    # MySQL 8 default auth (caching_sha2_password) needs cryptography in asyncmy.
+    "cryptography>=51.0.1,<52",
     "anthropic==2.18.0",
     "numpy==2.5.5",
     # RAG embedding (uz/ru/en). Yo'q bo'lsa persona.py token-overlap zaxira rejimga o'tadi.
@@ -119,4 +127,8 @@ known_first_party = ["aibot"]
 DEP002 = [
     "kuricrypt",  # Kurigram loads it as its crypto backend
     "torch",  # backend of sentence-transformers; pinned for the CPU index
+    "aiosqlite",  # loaded by name from DATABASE_URL (0008.43)
+    "asyncpg",  # loaded by name from DATABASE_URL (0008.43)
+    "asyncmy",  # loaded by name from DATABASE_URL (0008.43)
+    "cryptography",  # asyncmy MySQL auth (caching_sha2_password)
 ]
