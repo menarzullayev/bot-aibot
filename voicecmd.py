@@ -11,6 +11,7 @@ Servis o'chiq bo'lsa yoki xato qaytarsa bot yiqilmaydi — buyruqqa qisqa
 ogohlantirish yoziladi va buyruq xabari o'chirilmaydi.
 """
 
+import contextlib
 import json
 import os
 import tempfile
@@ -32,12 +33,43 @@ HTTP_TIMEOUT = 180.0
 # Kirill -> o'zbek lotini. Azure/MMS ovozlari lotin yozuvini kutadi; kirill
 # matn berilsa noto'g'ri o'qiydi.
 _CYR = {
-    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo",
-    "ж": "j", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
-    "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
-    "ф": "f", "х": "x", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sh", "ъ": "ʼ",
-    "ы": "i", "ь": "", "э": "e", "ю": "yu", "я": "ya",
-    "ғ": "gʻ", "қ": "q", "ҳ": "h", "ў": "oʻ",
+    "а": "a",
+    "б": "b",
+    "в": "v",
+    "г": "g",
+    "д": "d",
+    "е": "e",
+    "ё": "yo",
+    "ж": "j",
+    "з": "z",
+    "и": "i",
+    "й": "y",
+    "к": "k",
+    "л": "l",
+    "м": "m",
+    "н": "n",
+    "о": "o",
+    "п": "p",
+    "р": "r",
+    "с": "s",
+    "т": "t",
+    "у": "u",
+    "ф": "f",
+    "х": "x",
+    "ц": "ts",
+    "ч": "ch",
+    "ш": "sh",
+    "щ": "sh",
+    "ъ": "ʼ",
+    "ы": "i",
+    "ь": "",
+    "э": "e",
+    "ю": "yu",
+    "я": "ya",
+    "ғ": "gʻ",
+    "қ": "q",
+    "ҳ": "h",
+    "ў": "oʻ",
 }
 
 
@@ -103,7 +135,7 @@ def _short_err(body: str) -> str:
 async def _post(route: str, payload: dict) -> dict:
     """kurigram-audio servisiga Unix-socket orqali so'rov."""
     sock = config.AUDIO_SOCK
-    if not os.path.exists(sock):
+    if not os.path.exists(sock):  # noqa: ASYNC240 - one stat call on a local path, not network I/O
         raise AudioError("audio servis ishlamayapti (socket topilmadi)")
     timeout = aiohttp.ClientTimeout(total=None, connect=HTTP_TIMEOUT, sock_read=HTTP_TIMEOUT)
     async with (
@@ -126,9 +158,7 @@ async def _synthesize(text: str, voice: str) -> dict:
         return await _post("/tts/azure", {**payload, "voice": voice})
     except AudioError as e:
         print(f"voicecmd: azure ishlamadi ({e}) -> MMS", flush=True)
-        return await _post(
-            "/tts/mms", {**payload, "voice": _MMS_VOICE.get(voice, "male")}
-        )
+        return await _post("/tts/mms", {**payload, "voice": _MMS_VOICE.get(voice, "male")})
 
 
 async def _warn(message, text: str) -> None:
@@ -146,10 +176,8 @@ async def _delete(message) -> None:
 
 
 def _unlink(path: str) -> None:
-    try:
+    with contextlib.suppress(OSError):
         os.unlink(path)
-    except OSError:
-        pass
 
 
 async def _cmd_tts(client, message, voice: str, rest: str) -> None:
@@ -165,7 +193,7 @@ async def _cmd_tts(client, message, voice: str, rest: str) -> None:
 
     res = await _synthesize(to_latin(text), voice)
     path = res.get("path")
-    if not path or not os.path.exists(path):
+    if not path or not os.path.exists(path):  # noqa: ASYNC240 - one stat call on a local path, not network I/O
         await _warn(message, "ovoz fayli yaratilmadi")
         return
     try:

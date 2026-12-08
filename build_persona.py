@@ -33,9 +33,7 @@ TEST = "--test" in sys.argv
 MINE_TARGET = int(os.getenv("AIBOT_MINE", "500"))
 SCAN_CAP = int(os.getenv("AIBOT_SCANCAP", "0"))  # 0 = butun chatni ko'rib chiqadi
 MAX_CHATS = int(os.getenv("AIBOT_MAXCHATS", "0"))
-_ENV_CHATS = [
-    int(x) for x in os.getenv("AIBOT_CHATS", "").replace(" ", "").split(",") if x
-]
+_ENV_CHATS = [int(x) for x in os.getenv("AIBOT_CHATS", "").replace(" ", "").split(",") if x]
 if TEST:
     MINE_TARGET = min(MINE_TARGET, 20)
     SCAN_CAP = SCAN_CAP or 2000
@@ -81,18 +79,14 @@ async def targets_of(app) -> list[int]:
         out = list(CHATS)
     else:
         out = [
-            d.chat.id
-            async for d in app.get_dialogs()
-            if d.chat and d.chat.type in ALLOWED_TYPES
+            d.chat.id async for d in app.get_dialogs() if d.chat and d.chat.type in ALLOWED_TYPES
         ]
     return out[:MAX_CHATS] if MAX_CHATS else out
 
 
 def _preview(limit: int = 6) -> None:
     c = persona.db()
-    rows = c.execute(
-        "SELECT my_text FROM persona ORDER BY id DESC LIMIT ?", (limit,)
-    ).fetchall()
+    rows = c.execute("SELECT my_text FROM persona ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     c.close()
     print("\n— Namuna (yig'ilgan oxirgi xabarlaringiz):")
     for (t,) in rows:

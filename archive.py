@@ -17,6 +17,7 @@ Dizayn: docs/superpowers/specs/2026-08-09-dildora-archive-design.md
 """
 
 import asyncio
+import contextlib
 import os
 import sqlite3
 import time
@@ -342,9 +343,7 @@ async def _with_floodwait(make_coro, what: str):
             return await make_coro()
         except FloodWait as e:
             wait = int(getattr(e, "value", 5)) + 1
-            print(
-                f"arxiv: FloodWait {wait}s ({what}, urinish {attempt + 1})", flush=True
-            )
+            print(f"arxiv: FloodWait {wait}s ({what}, urinish {attempt + 1})", flush=True)
             await asyncio.sleep(wait)
         except Exception as e:
             print(f"arxiv: {what} xato: {e}", flush=True)
@@ -381,9 +380,7 @@ async def copy_to_group(
         return None
 
     cap = _clip(head, CAPTION_MAX)
-    res = await _with_floodwait(
-        lambda: _send_media(client, kind, path, cap), f"{kind} yuborish"
-    )
+    res = await _with_floodwait(lambda: _send_media(client, kind, path, cap), f"{kind} yuborish")
     if res is None:
         # Yuborilmadi — faylni QOLDIRAMIZ, keyin qo'lda tiklash mumkin.
         print(f"arxiv: fayl saqlanib qoldi: {path}", flush=True)
@@ -393,19 +390,15 @@ async def copy_to_group(
 
 
 def _unlink(path: str) -> None:
-    try:
+    with contextlib.suppress(OSError):
         os.remove(path)
-    except OSError:
-        pass
 
 
 async def _try_stt(message) -> str:
     """Ovozli xabarni matnga o'giradi. Xato bo'lsa bo'sh satr (arxiv to'xtamaydi)."""
     path = None
     try:
-        path = await message.download(
-            file_name=os.path.join(TMP_DIR, f"stt_{message.id}.ogg")
-        )
+        path = await message.download(file_name=os.path.join(TMP_DIR, f"stt_{message.id}.ogg"))
         if not path:
             return ""
         res = await voicecmd._post("/stt/aisha", {"path": path})
@@ -568,9 +561,7 @@ async def backfill(app) -> None:
                     continue
                 ts = int(m.date.timestamp()) if m.date else 0
                 fid, rid = from_id_of(m), reply_to_of(m)
-                save_msg(
-                    m.id, uid, ts, kind, m.text or m.caption or "", ttl_of(m), fid, rid
-                )
+                save_msg(m.id, uid, ts, kind, m.text or m.caption or "", ttl_of(m), fid, rid)
                 # Ustun qo'shilishidan oldin yozilgan qatorlarni to'ldiradi.
                 if fid:
                     fill_meta(m.id, fid, rid)

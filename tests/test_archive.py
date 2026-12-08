@@ -20,9 +20,21 @@ class FakeMsg:
 
     def __init__(self, **kw):
         for k in (
-            "text", "caption", "photo", "video", "document", "audio",
-            "voice", "video_note", "animation", "sticker", "from_user",
-            "chat", "reply_to_message_id", "reply_to_message", "outgoing",
+            "text",
+            "caption",
+            "photo",
+            "video",
+            "document",
+            "audio",
+            "voice",
+            "video_note",
+            "animation",
+            "sticker",
+            "from_user",
+            "chat",
+            "reply_to_message_id",
+            "reply_to_message",
+            "outgoing",
         ):
             setattr(self, k, kw.get(k))
 
@@ -117,12 +129,15 @@ def test_dialog_ikki_tomon_saqlanadi():
         archive.db_exec("DELETE FROM arc_msgs WHERE msg_id=?", (i,))
 
     archive.save_msg(999010, 42, 1700000000, "text", "u yozdi", 0, from_id=42)
-    archive.save_msg(999011, 42, 1700000050, "text", "men javob berdim", 0,
-                     from_id=1396503733, reply_to=999010)
+    archive.save_msg(
+        999011, 42, 1700000050, "text", "men javob berdim", 0, from_id=1396503733, reply_to=999010
+    )
 
     a, b = archive.get_msg(999010), archive.get_msg(999011)
-    assert a["from_id"] == 42 and a["reply_to"] is None
-    assert b["from_id"] == 1396503733 and b["reply_to"] == 999010
+    assert a["from_id"] == 42
+    assert a["reply_to"] is None
+    assert b["from_id"] == 1396503733
+    assert b["reply_to"] == 999010
 
     for i in (999010, 999011):
         archive.db_exec("DELETE FROM arc_msgs WHERE msg_id=?", (i,))
@@ -130,14 +145,17 @@ def test_dialog_ikki_tomon_saqlanadi():
 
 def test_header_ttl_belgisi():
     h = archive.header("Dildora", 1700000000, ttl=1, body="salom")
-    assert "🔥" in h and "salom" in h and "Dildora" in h
+    assert "🔥" in h
+    assert "salom" in h
+    assert "Dildora" in h
     h2 = archive.header("Dildora", 1700000000, ttl=0, body="salom")
     assert "🔥" not in h2
 
 
 def test_header_stt():
     h = archive.header("Dildora", 1700000000, ttl=0, body="", stt="assalomu alaykum")
-    assert "🎙" in h and "assalomu alaykum" in h
+    assert "🎙" in h
+    assert "assalomu alaykum" in h
 
 
 def test_roundtrip_db():
@@ -158,7 +176,8 @@ def test_roundtrip_db():
     assert archive.get_msg(999001)["stt"] == "matn"
 
     r = archive.mark_deleted(999001, 1700000100)
-    assert r is not None and r["text"] == "salom"
+    assert r is not None
+    assert r["text"] == "salom"
     assert archive.get_msg(999001)["deleted_at"] == 1700000100
 
     archive.add_edit(999001, 1700000200, "eski matn")

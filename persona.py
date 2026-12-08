@@ -92,7 +92,7 @@ def build_embeddings(batch: int = 128) -> int:
     for i in range(0, len(rows), batch):
         chunk = rows[i : i + batch]
         vecs = embed([r[1] for r in chunk])
-        for (rid, _), v in zip(chunk, vecs):
+        for (rid, _), v in zip(chunk, vecs, strict=False):
             c.execute(
                 "UPDATE persona SET emb=? WHERE id=?",
                 (np.asarray(v, dtype=np.float32).tobytes(), rid),
@@ -107,18 +107,11 @@ def build_embeddings(batch: int = 128) -> int:
 def reload_matrix() -> None:
     global _MAT, _IDS, _TEXTS
     c = db()
-    rows = c.execute(
-        "SELECT id, my_text, ctx, emb FROM persona WHERE emb IS NOT NULL"
-    ).fetchall()
+    rows = c.execute("SELECT id, my_text, ctx, emb FROM persona WHERE emb IS NOT NULL").fetchall()
     c.close()
     _IDS = [r[0] for r in rows]
     _TEXTS = [(r[1], r[2] or "") for r in rows]
-    if rows:
-        _MAT = np.vstack(
-            [np.frombuffer(r[3], dtype=np.float32) for r in rows]
-        )
-    else:
-        _MAT = None
+    _MAT = np.vstack([np.frombuffer(r[3], dtype=np.float32) for r in rows]) if rows else None
 
 
 def _overlap(query: str, k: int) -> list[tuple[str, str]]:

@@ -70,14 +70,14 @@ def _add(table: str, col: str, val: int) -> None:
 
 def _del(table: str, col: str, val: int) -> None:
     c = db()
-    c.execute(f"DELETE FROM {table} WHERE {col}=?", (val,))
+    c.execute(f"DELETE FROM {table} WHERE {col}=?", (val,))  # noqa: S608 - table and column names are internal constants, values are bound
     c.commit()
     c.close()
 
 
 def _all(table: str, col: str) -> set[int]:
     c = db()
-    r = {x[0] for x in c.execute(f"SELECT {col} FROM {table}")}
+    r = {x[0] for x in c.execute(f"SELECT {col} FROM {table}")}  # noqa: S608 - table and column names are internal constants, values are bound
     c.close()
     return r
 
@@ -131,9 +131,7 @@ def takeover_set(chat_id: int, minutes: int) -> None:
 
 def takeover_active(chat_id: int) -> bool:
     c = db()
-    r = c.execute(
-        "SELECT until_ts FROM takeover WHERE chat_id=?", (chat_id,)
-    ).fetchone()
+    r = c.execute("SELECT until_ts FROM takeover WHERE chat_id=?", (chat_id,)).fetchone()
     c.close()
     return bool(r and r[0] > int(time.time()))
 
@@ -162,9 +160,7 @@ def hist_recent(chat_id: int, limit: int) -> list[dict]:
 # ----------------------- kontakt xulosasi -----------------------
 def contact_get(chat_id: int) -> tuple[str, int]:
     c = db()
-    r = c.execute(
-        "SELECT summary, msg_count FROM contacts WHERE chat_id=?", (chat_id,)
-    ).fetchone()
+    r = c.execute("SELECT summary, msg_count FROM contacts WHERE chat_id=?", (chat_id,)).fetchone()
     c.close()
     return (r[0] or "", r[1] or 0) if r else ("", 0)
 
@@ -177,9 +173,7 @@ def contact_bump(chat_id: int, name: str) -> int:
         (chat_id, name, int(time.time()), name, int(time.time())),
     )
     c.commit()
-    r = c.execute(
-        "SELECT msg_count FROM contacts WHERE chat_id=?", (chat_id,)
-    ).fetchone()
+    r = c.execute("SELECT msg_count FROM contacts WHERE chat_id=?", (chat_id,)).fetchone()
     c.close()
     return r[0] if r else 1
 
@@ -229,8 +223,7 @@ def day_str(ts: int | None = None) -> str:
 def stat_inc(k: str, n: int = 1) -> None:
     c = db()
     c.execute(
-        "INSERT INTO daily(day, k, v) VALUES(?,?,?) "
-        "ON CONFLICT(day, k) DO UPDATE SET v=v+?",
+        "INSERT INTO daily(day, k, v) VALUES(?,?,?) ON CONFLICT(day, k) DO UPDATE SET v=v+?",
         (day_str(), k, n, n),
     )
     c.commit()
@@ -241,14 +234,12 @@ def stat_today() -> dict[str, int]:
     c = db()
     rows = c.execute("SELECT k, v FROM daily WHERE day=?", (day_str(),)).fetchall()
     c.close()
-    return {k: v for k, v in rows}
+    return dict(rows)
 
 
 def stat_range(days: int) -> dict[str, int]:
     cutoff = day_str(int(time.time()) - days * 86400)
     c = db()
-    rows = c.execute(
-        "SELECT k, SUM(v) FROM daily WHERE day>=? GROUP BY k", (cutoff,)
-    ).fetchall()
+    rows = c.execute("SELECT k, SUM(v) FROM daily WHERE day>=? GROUP BY k", (cutoff,)).fetchall()
     c.close()
-    return {k: v for k, v in rows}
+    return dict(rows)

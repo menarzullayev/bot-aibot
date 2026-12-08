@@ -36,6 +36,8 @@ _load_dotenv()
 # Telegram (modbot bilan bir xil ilova — bu maxfiy emas)
 API_ID = 3847382
 API_HASH = os.getenv("TELEGRAM_API_HASH", "")  # moved to .env (secret)
+
+
 def _load_session() -> str:
     s = os.getenv("AIBOT_SESSION", "").strip()
     if s:
@@ -80,9 +82,7 @@ SUMMARY_EVERY = int(os.getenv("AIBOT_SUMMARY_EVERY", "15"))  # har N xabarda kon
 # aibot TIZIM servisi sifatida ishlaydi va uning muhitida XDG_RUNTIME_DIR yo'q,
 # shuning uchun socket yo'lini UID'dan hisoblaymiz (kurigram-mcp'ning klienti
 # XDG_RUNTIME_DIR ga tayangani uchun bu yerda ishlatilmaydi).
-AUDIO_SOCK = os.getenv(
-    "KURIGRAM_AUDIO_SOCK", f"/run/user/{os.getuid()}/kurigram-audio.sock"
-)
+AUDIO_SOCK = os.getenv("KURIGRAM_AUDIO_SOCK", f"/run/user/{os.getuid()}/kurigram-audio.sock")
 TTS_VOICE = os.getenv("AIBOT_TTS_VOICE", "sardor")  # default ovoz: sardor|madina
 
 # Faqat-ovoz rejimi: persona avto-javob, takeover va owner buyruqlari YOQILMAYDI,
