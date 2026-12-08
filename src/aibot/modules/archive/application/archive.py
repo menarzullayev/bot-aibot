@@ -23,7 +23,6 @@ import time
 from typing import Any
 
 from pyrogram import filters
-from pyrogram.errors import FloodWait
 from pyrogram.handlers import (
     DeletedMessagesHandler,
     EditedMessageHandler,
@@ -33,6 +32,7 @@ from pyrogram.handlers import (
 from aibot.modules.archive.application.ports import ArchiveStore
 from aibot.modules.voice.application import voicecmd  # STT uchun (lokal kurigram-audio socket)
 from aibot.observability.context_kurigram import log_context
+from aibot.resilience.retry import external_retry
 
 # --------------------------- konfiguratsiya ---------------------------
 
@@ -310,19 +310,18 @@ async def _send_media(client: Any, kind: str, path: str, caption: str) -> Any:
     return await client.send_document(GROUP_ID, path, caption=caption)
 
 
+@external_retry(attempts=3)
+async def _call_with_retry(make_coro: Any) -> Any:
+    return await make_coro()
+
+
 async def _with_floodwait(make_coro: Any, what: str) -> Any:
-    """FloodWait'da kutib 3 martagacha qayta uradi. Boshqa xatoda None."""
-    for attempt in range(3):
-        try:
-            return await make_coro()
-        except FloodWait as e:
-            wait = int(getattr(e, "value", 5)) + 1
-            print(f"arxiv: FloodWait {wait}s ({what}, urinish {attempt + 1})", flush=True)
-            await asyncio.sleep(wait)
-        except Exception as e:
-            print(f"arxiv: {what} xato: {e}", flush=True)
-            return None
-    return None
+    """FloodWait va vaqtinchalik xatoda 3 martagacha qayta uradi (0008.81). Qolgan xatoda None."""
+    try:
+        return await _call_with_retry(make_coro)
+    except Exception as e:
+        print(f"arxiv: {what} xato: {e}", flush=True)
+        return None
 
 
 async def copy_to_group(
