@@ -9,6 +9,7 @@ dependencies = [
     "fluent.runtime==0.4.0",
     "python-dotenv==1.2.4",
     "structlog==26.1.0",
+    "tenacity==9.2.1",
     "prometheus-client==0.26.0",
     "sentry-sdk>=3.0.2,<4",
     # Database (0008.43, 0008.45): one codebase on SQLite, PostgreSQL and MySQL.
@@ -36,6 +37,10 @@ dev = [
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "ruff==0.17.6",
+    "hypothesis==6.170.34",
+    "pytest-socket==0.8.1",
+    "time-machine==3.6.0",
+    "aioresponses==0.7.9",
     "pytest-timeout==2.4.0",
     "pytest-randomly==5.1.0",
     "pytest-xdist==3.8.0",
@@ -91,7 +96,7 @@ disable_error_code = ["import-untyped"]
 
 [tool.pytest.ini_options]
 timeout = 60
-addopts = "-ra --import-mode=importlib --strict-markers"
+addopts = "-ra --import-mode=importlib --strict-markers --allow-hosts=127.0.0.1,::1 --allow-unix-socket"
 testpaths = ["tests"]
 pythonpath = [".", "tests"]
 asyncio_mode = "auto"

@@ -4,6 +4,7 @@ import os
 import tempfile
 
 import pytest
+from hypothesis import HealthCheck, settings
 
 os.environ.setdefault("AIBOT_DB", os.path.join(tempfile.mkdtemp(prefix="aibot-tests-"), "aibot.db"))
 
@@ -25,3 +26,13 @@ def _fresh_database():
     dbsync.create_all(metadata)
     yield
     dbsync.reset_engines()
+
+
+settings.register_profile(
+    "ci",
+    max_examples=50,
+    deadline=None,
+    derandomize=True,
+    suppress_health_check=[HealthCheck.too_slow],
+)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "ci"))
