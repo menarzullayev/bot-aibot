@@ -42,7 +42,18 @@ def init_error_reporting(dsn: str | None, environment: str = "production") -> bo
         before_send=scrub,
         # Handlers catch and log errors: report log records at ERROR and above.
         integrations=[LoggingIntegration(level=None, event_level=logging.ERROR)],
+        # No frame variables, cookies, URL params, request bodies or queues (template guard).
+        data_collection={
+            "user_info": False,
+            "stack_frame_variables": False,
+            "http_bodies": [],
+            "cookies": {"mode": "off"},
+            "url_query_params": {"mode": "off"},
+            "database_query_data": False,
+            "queues": False,
+        },
         max_breadcrumbs=0,
         auto_enabling_integrations=False,
+        traces_sample_rate=0.0,
     )
     return True

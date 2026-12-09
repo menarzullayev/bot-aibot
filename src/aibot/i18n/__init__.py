@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-from fluent.runtime import FluentLocalization, FluentResourceLoader
+from fluent.runtime import FluentLocalization, FluentResourceLoader, resolver
+
+# fluent.runtime 0.4.0 renders arguments over 1000 characters as an error: lift the limit (0007.16).
+resolver.MAX_PART_LENGTH = 1_000_000
 
 LOCALES = ("uz", "ru", "en")
 LOCALES_DIR = Path(__file__).parent / "locales"

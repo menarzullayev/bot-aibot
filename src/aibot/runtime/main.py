@@ -29,7 +29,7 @@ from pyrogram.handlers import MessageHandler
 from aibot import config
 from aibot.infrastructure import store
 from aibot.infrastructure.archive_store import SqlArchiveStore
-from aibot.infrastructure.observability import health, metrics
+from aibot.infrastructure.observability import health, metrics, minute
 from aibot.infrastructure.observability.cli import run_cli
 from aibot.infrastructure.observability.logging import configure_logging
 from aibot.infrastructure.persona_store import SqlPersonaStore
@@ -559,7 +559,8 @@ async def main() -> Any:
     me = await app.get_me()
     MY_ID = me.id
     health.mark_telegram_ok()
-    _BG.append(asyncio.create_task(_telegram_watchdog()))
+    # The minute loop: a live database check, the Telegram pulse (getMe) and one ping per minute.
+    _BG.append(asyncio.create_task(minute.run(_db_ok, app.get_me)))
     _probes = await health.start_server(_db_ok)
     if not config.VOICE_ONLY:
         try:
@@ -632,17 +633,6 @@ def _db_ok() -> bool:
     except Exception:
         return False
     return True
-
-
-async def _telegram_watchdog() -> None:
-    """Records the time of a successful Telegram call; /ready reads it (0008.22)."""
-    while True:
-        await asyncio.sleep(60)
-        try:
-            await app.get_me()
-            health.mark_telegram_ok()
-        except Exception as e:
-            print("watchdog xato:", type(e).__name__, flush=True)
 
 
 def _cli(argv: list[str]) -> int:
