@@ -1,3 +1,5 @@
+# Weekly minor and patch updates in one group per ecosystem; major versions are separate PRs and
+# security updates are not delayed (standards/dependabot.yml, decision 0008.107).
 version: 2
 updates:
   - package-ecosystem: uv
@@ -5,15 +7,15 @@ updates:
     schedule: { interval: weekly }
     commit-message: { prefix: "build(deps)" }
     groups:
-      python:
-        patterns: ["*"]
+      python-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
     commit-message: { prefix: "ci(deps)" }
     groups:
-      actions:
-        patterns: ["*"]
+      actions-minor-and-patch:
+        update-types: ["minor", "patch"]
     # The central workflows are referenced by their major tag on purpose.
     ignore:
       - dependency-name: "menarzullayev/.github*"
