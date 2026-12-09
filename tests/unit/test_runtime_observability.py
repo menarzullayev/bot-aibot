@@ -4,9 +4,8 @@ import asyncio
 from types import SimpleNamespace
 from typing import Any
 
-import pytest
 from aibot.infrastructure import store
-from aibot.infrastructure.observability import health
+from aibot.infrastructure.observability import health, minute
 from aibot.runtime import main as runtime_main
 from prometheus_client import REGISTRY
 
@@ -25,7 +24,8 @@ def test_db_check_is_false_when_the_database_cannot_open(tmp_path, monkeypatch) 
     assert runtime_main._db_ok() is False
 
 
-def test_watchdog_records_a_successful_telegram_call(monkeypatch) -> None:
+def test_the_minute_pulse_records_a_successful_telegram_call(monkeypatch) -> None:
+    # Replaces test_watchdog_records_a_successful_telegram_call: the watchdog is the minute loop.
     health._last_telegram_ok = None
     calls: list[str] = []
 
@@ -33,16 +33,8 @@ def test_watchdog_records_a_successful_telegram_call(monkeypatch) -> None:
         async def get_me(self) -> None:
             calls.append("get_me")
 
-    async def fake_sleep(_seconds: float) -> None:
-        if calls:
-            raise asyncio.CancelledError
-        return None
-
     monkeypatch.setattr(runtime_main, "app", FakeApp())
-    monkeypatch.setattr(runtime_main.asyncio, "sleep", fake_sleep)
-
-    with pytest.raises(asyncio.CancelledError):
-        asyncio.run(runtime_main._telegram_watchdog())
+    asyncio.run(minute.tick(None, "aibot-listener", db_check=lambda: True, pulse=FakeApp().get_me))
 
     assert calls == ["get_me"]
     assert health.telegram_ok_age() is not None

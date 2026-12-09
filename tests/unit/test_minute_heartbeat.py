@@ -5,9 +5,8 @@ are sent. /ready and the ping follow the same readiness, never a flag set once a
 """
 
 import asyncio
+import time
 from typing import Any
-
-import pytest
 
 from aibot.infrastructure.observability import health, minute
 
@@ -24,7 +23,7 @@ class _Sends:
 async def _run_ticks(db: list[bool], pulse: Any, sends: _Sends, key: str | None = "KEY") -> None:
     states = list(db)
 
-    async def db_check() -> bool:
+    def db_check() -> bool:  # synchronous, like aibot's _db_ok
         return states.pop(0) if len(states) > 1 else states[0]
 
     for _ in range(len(db)):
@@ -56,11 +55,11 @@ async def test_a_hung_database_check_times_out_and_pings_fail(monkeypatch) -> No
     monkeypatch.setattr(minute, "DB_TIMEOUT_S", 0.05)
     sends = _Sends()
 
-    async def hung() -> bool:
-        await asyncio.sleep(3600)
+    def hung() -> bool:
+        time.sleep(0.5)  # a blocking check; the thread outlives the timeout, the loop does not
         return True
 
-    await minute.tick("KEY", "aibot-listener", db_check=lambda: hung(), pulse=_ok_pulse, send=sends)
+    await minute.tick("KEY", "aibot-listener", db_check=hung, pulse=_ok_pulse, send=sends)
 
     assert sends.signals == ["/fail"]
 
@@ -73,7 +72,7 @@ async def test_a_hung_pulse_times_out_and_is_not_recorded(monkeypatch) -> None:
     async def hung_pulse() -> None:
         await asyncio.sleep(3600)
 
-    async def db_ok() -> bool:
+    def db_ok() -> bool:
         return True
 
     await minute.tick("KEY", "aibot-listener", db_check=db_ok, pulse=hung_pulse, send=sends)
@@ -90,7 +89,7 @@ async def test_without_a_key_the_pulse_runs_and_nothing_is_sent() -> None:
     async def pulse() -> None:
         pulses.append(1)
 
-    async def db_ok() -> bool:
+    def db_ok() -> bool:
         return True
 
     await minute.tick(None, "aibot-listener", db_check=db_ok, pulse=pulse, send=sends)

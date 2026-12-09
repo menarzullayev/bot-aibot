@@ -13,11 +13,10 @@ from typing import Any
 import pytest
 import sentry_sdk
 import structlog
-from sentry_sdk import Transport
-from sentry_sdk.envelope import Envelope
-
 from aibot.infrastructure.observability import errors
 from aibot.infrastructure.observability.logging import configure_logging
+from sentry_sdk import Transport
+from sentry_sdk.envelope import Envelope
 
 DSN = "https://public@o0.ingest.sentry.io/1"
 stdlib_log = logging.getLogger("aibot.sentry_guard_test")

@@ -6,7 +6,6 @@ Decision 0008.76, the same rule as docs/standards/logging.
 import contextlib
 
 import structlog
-
 from aibot.observability.context_kurigram import log_context
 
 
