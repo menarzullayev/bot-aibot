@@ -101,3 +101,18 @@ async def test_kurigram_wrapper_binds_ids_and_handler() -> None:
     assert (seen["update_id"], seen["user_id"], seen["chat_id"]) == (3, 7, 9)
     assert seen["handler"].endswith("on_callback")
     assert structlog.contextvars.get_contextvars() == {}
+
+
+def test_known_log_level_is_applied() -> None:
+    configure_logging("debug", stream=io.StringIO())
+    assert logging.getLogger().level == logging.DEBUG
+
+
+def test_unknown_log_level_falls_back_to_info_with_one_warning() -> None:
+    out = io.StringIO()
+    configure_logging("verbose", stream=out)
+    assert logging.getLogger().level == logging.INFO
+    warned = [line for line in lines(out) if line["event"] == "log_level_invalid"]
+    assert len(warned) == 1
+    assert warned[0]["given"] == "verbose"
+    assert warned[0]["level"] == "warning"
